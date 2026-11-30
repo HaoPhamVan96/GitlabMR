@@ -155,6 +155,18 @@ public sealed class GlPipeline
     public DateTime? CreatedAt { get; set; }
 }
 
+/// <summary>1 job (hoặc bridge = job trigger pipeline con) của pipeline.</summary>
+public sealed class GlJob
+{
+    public long Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Stage { get; set; } = "";
+    public string Status { get; set; } = "";
+    public double? Duration { get; set; }
+    public bool AllowFailure { get; set; }
+    public string WebUrl { get; set; } = "";
+}
+
 /// <summary>Client tối giản cho GitLab REST API v4, xác thực bằng Personal/Project Access Token.</summary>
 public sealed class GitLabClient : IBranchApi
 {
@@ -327,6 +339,18 @@ public sealed class GitLabClient : IBranchApi
 
     public Task<GlMergeRequest> GetMrAsync(long projectId, long iid, CancellationToken ct) =>
         SendAsync<GlMergeRequest>(HttpMethod.Get, $"projects/{projectId}/merge_requests/{iid}", null, ct);
+
+    /// <summary>Job + bridge (trigger) của pipeline, không lấy job đã retry.</summary>
+    public async Task<List<GlJob>> GetPipelineJobsAsync(long projectId, long pipelineId, CancellationToken ct)
+    {
+        var jobs = await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/jobs?per_page=100", null, ct);
+        try { jobs.AddRange(await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/bridges?per_page=100", null, ct)); }
+        catch (GitLabException) { /* GitLab cũ không có bridges */ }
+        return jobs;
+    }
+
+    public Task<GlPipeline> GetPipelineAsync(long projectId, long pipelineId, CancellationToken ct) =>
+        SendAsync<GlPipeline>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}", null, ct);
 
     /// <summary>Pipeline chạy trên commit này (mới nhất trước).</summary>
     public Task<List<GlPipeline>> GetPipelinesAsync(long projectId, string sha, CancellationToken ct) =>

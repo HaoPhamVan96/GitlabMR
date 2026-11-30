@@ -338,7 +338,8 @@ public sealed partial class AppHost
     // ================================================================ workspaces
     private async Task SwitchAsync(string id)
     {
-        _ws = _cfg.Workspaces.FirstOrDefault(w => w.Id == id) ?? _cfg.Workspaces[0];
+        if (_ws.Id != id) StopUiPipelines();
+        _ws =_cfg.Workspaces.FirstOrDefault(w => w.Id == id) ?? _cfg.Workspaces[0];
         _cfg.ActiveWorkspace = _ws.Id;
         TrySave();
         SendWsList();
@@ -770,6 +771,7 @@ public sealed partial class AppHost
         }).ToList();
 
         var results = await Task.WhenAll(tasks);
+        if (!dryRun && !branchMode && glab != null) WatchUiPipelines(glab, targets.Zip(results).ToList());
         var counts = results.GroupBy(x => x.Outcome).ToDictionary(g => g.Key.ToString(), g => g.Count());
         Send(new { type = "done", dryRun, counts });
         Log($"── Xong {results.Length} project: " +
@@ -818,6 +820,7 @@ public sealed partial class AppHost
             SendRow(p, res);
             return res;
         }));
+        if (!dryRun) WatchUiPipelines(gl, targets.Zip(results).ToList());
         var counts = results.GroupBy(x => x.Outcome).ToDictionary(g => g.Key.ToString(), g => g.Count());
         Send(new { type = "done", dryRun, counts });
         Log($"── Xong {results.Length} project: " + string.Join(", ", results.GroupBy(x => x.Outcome).Select(g => $"{g.Key} {g.Count()}")), LogKind.Success);

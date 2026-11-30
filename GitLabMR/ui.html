@@ -183,6 +183,31 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .st-info{background:var(--info-bg);color:var(--info)} .st-mute{background:var(--mute-bg);color:var(--mute)}
 .mr{color:var(--muted);display:grid;place-items:center;width:22px;height:22px;border-radius:5px;flex:none}
 .mr:hover{background:var(--line);color:var(--accent)}
+.mr.pipe{width:auto;height:21px;padding:0 7px;gap:4px;border-radius:11px;font-size:11px;display:inline-flex;align-items:center;text-decoration:none}
+.mr.pipe b{font-weight:700;opacity:.7;font-size:10px;letter-spacing:.3px}
+.mr.pipe.st-ok:hover{background:var(--ok);color:#fff} .mr.pipe.st-err:hover{background:var(--err);color:#fff}
+.mr.pipe.st-info:hover,.mr.pipe.st-warn:hover,.mr.pipe.st-mute:hover{filter:brightness(.95)}
+.pdots{display:inline-flex;gap:2px;margin-left:1px}
+.pdot{width:7px;height:7px;border-radius:50%;background:var(--faint);flex:none}
+.pdot.k-ok{background:var(--ok)} .pdot.k-err{background:var(--err)} .pdot.k-warn{background:var(--warn)}
+.pdot.k-info{background:var(--info);animation:blink 1s ease-in-out infinite} .pdot.k-mute{background:var(--faint);opacity:.6}
+@keyframes blink{50%{opacity:.35}}
+#ciPop{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);border-radius:9px;box-shadow:var(--pop);
+  padding:10px 12px;max-width:min(720px,94vw);font-size:12px}
+#ciPop .pp-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;font-weight:600}
+#ciPop .pp-h a{color:var(--accent);text-decoration:none;font-weight:600;margin-left:auto;cursor:pointer;white-space:nowrap}
+#ciPop .pp-cols{display:flex;gap:6px;overflow-x:auto;align-items:flex-start}
+#ciPop .pp-col{min-width:170px;max-width:260px;background:var(--line2);border-radius:7px;padding:6px}
+#ciPop .pp-st{display:flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.3px;color:var(--muted);margin:0 2px 5px}
+#ciPop .pp-job{display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:5px;cursor:pointer;background:var(--panel);margin-top:3px}
+#ciPop .pp-job:hover{outline:1px solid var(--accent)}
+#ciPop .pp-job .jn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ciPop .pp-job .jd{color:var(--faint);font-size:11px;flex:none}
+#ciPop .ji{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:800;flex:none;color:#fff}
+#ciPop .ji.k-ok{background:var(--ok)} #ciPop .ji.k-err{background:var(--err)} #ciPop .ji.k-warn{background:var(--warn)}
+#ciPop .ji.k-info{background:var(--info)} #ciPop .ji.k-mute{background:var(--faint)}
+#ciPop .ji .spin{width:8px;height:8px;border-width:2px;color:#fff}
+#ciPop .pp-empty{color:var(--muted)}
 .spin{width:10px;height:10px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:rot .7s linear infinite;flex:none}
 @keyframes rot{to{transform:rotate(360deg)}}
 .empty{height:100%;display:grid;place-items:center;color:var(--faint);text-align:center;padding:30px}
@@ -548,6 +573,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
   </div>
 </div>
 
+<div id="ciPop" hidden></div>
 <div id="toast" class="toast" hidden></div>
 
 <script>
@@ -558,7 +584,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const COPY = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
 const EXT = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 
-const S = { projects: [], sel: new Set(), st: {}, wsList: [], wsActive: null, wsHasToken: false, stCache: {}, fresh: false, busy: false, connected: false, errs: 0, remote: [], remoteTotal: 0, history: [], hidden: 0, tab: 'all' };
+const S = { projects: [], sel: new Set(), st: {}, pipe: {}, wsList: [], wsActive: null, wsHasToken: false, stCache: {}, fresh: false, busy: false, connected: false, errs: 0, remote: [], remoteTotal: 0, history: [], hidden: 0, tab: 'all' };
 const STAR = '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
 const inTab = p => S.tab === 'all' || p.fav;
 const tabProjects = () => S.projects.filter(inTab);
@@ -945,10 +971,77 @@ function rowHtml(p) {
   }
   if (s) badge =`<span class="st st-${s.cls}" title="${esc(s.text)}">${s.spin ? '<i class="spin"></i>' : ''}<span>${esc(s.text)}</span></span>`;
   const link = s?.url ? `<a class="mr" href="#" data-copy="${esc(s.url)}" title="Copy link MR">${COPY}</a><a class="mr" href="#" data-url="${esc(s.url)}" title="Mở MR">${EXT}</a>` : '';
+  badge += pipeChip(S.pipe[p.id], p.id);
   return `<label class="row" data-id="${p.id}" title="${esc(p.path)}${p.defaultBranch ? ' · default: ' + esc(p.defaultBranch) : ''}">` +
     `<input type="checkbox" class="chk" ${on ? 'checked' : ''} ${S.busy ? 'disabled' : ''}>` +
     `<button class="fav${p.fav ? ' on' : ''}" data-fav="1" title="${p.fav ? 'Bỏ khỏi Favorite' : 'Thêm vào Favorite'}">${STAR}</button>` +
     `<span class="name"><span class="ns">${esc(p.ns)}</span>${esc(p.name)}</span>${badge}${link}</label>`;
+}
+/* Chip pipeline sau khi Tạo MR / merge / Chạy pipeline: tự cập nhật, bấm để mở pipeline */
+const PIPE = {
+  success: ['ok', '✓ pass'], failed: ['err', '✗ fail'], running: ['info', 'running', 1], wait: ['mute', 'tìm…', 1],
+  pending: ['warn', '⏳ pending'], created: ['warn', '⏳ pending'], waiting_for_resource: ['warn', '⏳ chờ runner'], preparing: ['warn', '⏳ chuẩn bị'],
+  scheduled: ['warn', '⏳ hẹn giờ'], manual: ['warn', '▶ manual'], canceled: ['mute', '⊘ huỷ'], skipped: ['mute', '⤼ skip'],
+  none: ['mute', '– chưa có'], error: ['err', '! lỗi'],
+};
+/* Trạng thái job / stage → (màu, ký hiệu). Job fail nhưng allow_failure → vàng "!" như GitLab */
+function jobKind(st, af) {
+  if (st === 'failed') return af ? ['warn', '!'] : ['err', '✗'];
+  return ({ success: ['ok', '✓'], running: ['info', ''], manual: ['mute', '▶'], canceled: ['mute', '⊘'], skipped: ['mute', '»'] })[st]
+    || ['warn', '◷']; // created, pending, preparing, waiting_for_resource, scheduled
+}
+/* Gom job theo stage (giữ thứ tự xuất hiện) + trạng thái gộp của stage */
+function pipeStages(jobs) {
+  const map = new Map();
+  for (const j of jobs || []) { if (!map.has(j.s)) map.set(j.s, []); map.get(j.s).push(j); }
+  return [...map].map(([name, js]) => {
+    const has = st => js.some(j => j.st === st && !(st === 'failed' && j.af));
+    const status = has('failed') ? 'failed' : has('running') ? 'running'
+      : js.some(j => ['created', 'pending', 'preparing', 'waiting_for_resource', 'scheduled'].includes(j.st)) ? 'pending'
+      : js.some(j => j.st === 'failed' && j.af) ? 'warn' : has('manual') ? 'manual' : has('canceled') ? 'canceled'
+      : js.every(j => j.st === 'skipped') ? 'skipped' : 'success';
+    return { name, status, jobs: js };
+  });
+}
+const stageKind = st => st === 'warn' ? ['warn', '!'] : jobKind(st);
+function pipeChip(x, id) {
+  if (!x) return '';
+  const [cls, label, spin] = PIPE[x.status] || ['mute', x.status];
+  const dots = x.jobs?.length ? `<span class="pdots">${pipeStages(x.jobs).map(s => `<i class="pdot k-${stageKind(s.status)[0]}"></i>`).join('')}</span>` : '';
+  const inner = `<b>CI</b>${spin ? '<i class="spin"></i>' : ''}<span>${esc(label)}</span>${dots}`;
+  return x.url
+    ? `<a class="mr pipe st st-${cls}" href="#" data-url="${esc(x.url)}" data-pipe="${id}">${inner}</a>`
+    : `<span class="st st-${cls} pipe" data-pipe="${id}" style="gap:4px">${inner}</span>`;
+}
+const fmtDur = d => d == null ? '' : d < 60 ? `${Math.round(d)}s` : `${Math.floor(d / 60)}m ${String(Math.round(d % 60)).padStart(2, '0')}s`;
+function pipePopHtml(x) {
+  const [cls, label] = PIPE[x.status] || ['mute', x.status];
+  const head = `<div class="pp-h"><span class="st st-${cls}"><span>${esc(label)}</span></span><span>${esc(x.text || '')}</span>` +
+    (x.url ? `<a data-pu="${esc(x.url)}">Mở pipeline ↗</a>` : '') + '</div>';
+  if (!x.jobs?.length) return head + `<div class="pp-empty">${x.pid ? 'Pipeline chưa có job.' : 'Chưa có pipeline để xem job.'}</div>`;
+  return head + '<div class="pp-cols">' + pipeStages(x.jobs).map(s => {
+    const [sc] = stageKind(s.status);
+    return `<div class="pp-col"><div class="pp-st"><i class="pdot k-${sc}"></i>${esc(s.name)}</div>` + s.jobs.map(j => {
+      const [k, ic] = jobKind(j.st, j.af);
+      return `<div class="pp-job" data-pu="${esc(j.u || '')}" title="${esc(j.n)} · ${esc(j.st)}${j.af && j.st === 'failed' ? ' (allow failure)' : ''}">` +
+        `<span class="ji k-${k}">${j.st === 'running' ? '<i class="spin"></i>' : ic}</span><span class="jn">${esc(j.n)}</span><span class="jd">${fmtDur(j.d)}</span></div>`;
+    }).join('') + '</div>';
+  }).join('') + '</div>';
+}
+let pipePopId = null, pipePopT = 0;
+function showPipePop(el, id) {
+  const x = S.pipe[id]; if (!x) return;
+  clearTimeout(pipePopT);
+  const pop = $('#ciPop');
+  pipePopId = id; pop.innerHTML = pipePopHtml(x);
+  pop.style.left = '0px'; pop.style.top = '0px'; pop.hidden = false; // đo ở góc trái để popup không bị co theo mép phải
+  const r = el.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  pop.style.top = (r.bottom + 6 + h > innerHeight - 8 ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+}
+function hidePipePop(soon) {
+  clearTimeout(pipePopT);
+  pipePopT = setTimeout(() => { $('#ciPop').hidden = true; pipePopId = null; }, soon ? 0 : 220);
 }
 function render() {
   const v = visible();
@@ -1139,7 +1232,7 @@ const H = {
   wsInfo(d) {
     // Chuyển sang workspace khác: nạp cấu hình của nó, xoá danh sách đang hiện
     S.wsActive = d.id; S.wsHasToken = !!d.hasToken;
-    S.connected = false; S.projects = []; S.sel = new Set(); S.st = {}; S.remote = []; S.remoteTotal = 0; S.hidden = 0;
+    S.connected = false; S.projects = []; S.sel = new Set(); S.st = {}; S.pipe = {}; S.remote = []; S.remoteTotal = 0; S.hidden = 0;
     resetChanges();
     $('#wsName').value = d.name || ''; $('#url').value = (d.sources || []).join('\n'); $('#ssl').checked = !!d.ignoreSsl;
     $('#token').value = ''; tokenHint();
@@ -1183,7 +1276,13 @@ const H = {
     if (b.classList.contains('spinning')) toast(`Đã tải ${S.remote.length} branch từ ${S.remoteTotal} project`);
     b.classList.remove('spinning');
   },
+  pipe(d) {
+    if (d.wsId !== S.wsActive) return;
+    S.pipe[d.id] = d; updateRow(d.id);
+    if (pipePopId === d.id && !$('#ciPop').hidden) $('#ciPop').innerHTML = pipePopHtml(d); // đang xem: cập nhật trực tiếp
+  },
   row(d) {
+    if (d.state === 'wait') delete S.pipe[d.id];
     S.st[d.id] = d.state === 'wait' ? { cls: 'mute', text: 'Chờ…' }
       : d.state === 'run' ? { cls: 'info', text: 'Đang xử lý', spin: true }
       : { cls: CLS[d.outcome] || 'mute', text: d.text, url: d.url, outcome: d.outcome };
@@ -1445,6 +1544,18 @@ $('#rows').addEventListener('click', e => {
   e.preventDefault(); e.stopPropagation();
   if (a.dataset.copy) copyText(a.dataset.copy, 'link MR'); else send('open', { url: a.dataset.url });
 });
+$('#rows').addEventListener('mouseover', e => {
+  const c = e.target.closest('[data-pipe]');
+  if (c) showPipePop(c, +c.dataset.pipe);
+});
+$('#rows').addEventListener('mouseout', e => {
+  const c = e.target.closest('[data-pipe]');
+  if (c && !c.contains(e.relatedTarget) && !e.relatedTarget?.closest?.('#ciPop')) hidePipePop();
+});
+$('#ciPop').addEventListener('mouseenter', () => clearTimeout(pipePopT));
+$('#ciPop').addEventListener('mouseleave', () => hidePipePop());
+$('#ciPop').addEventListener('click', e => { const u = e.target.closest('[data-pu]')?.dataset.pu; if (u) send('open', { url: u }); });
+$('#rows').addEventListener('scroll', () => hidePipePop(true));
 $('#pickReady').onclick = () => {
   for (const p of tabProjects()) S.st[p.id]?.outcome === 'Ready' ? S.sel.add(p.id) : S.sel.delete(p.id);
   render(); saveSel(); toast(`Đã chọn ${chosen().length} project sẵn sàng`);
