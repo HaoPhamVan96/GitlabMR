@@ -153,6 +153,8 @@ public sealed class GlPipeline
     public string Sha { get; set; } = "";
     public string WebUrl { get; set; } = "";
     public DateTime? CreatedAt { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public double? Duration { get; set; }
 }
 
 /// <summary>1 job (hoặc bridge = job trigger pipeline con) của pipeline.</summary>
@@ -348,6 +350,9 @@ public sealed class GitLabClient : IBranchApi
         catch (GitLabException) { /* GitLab cũ không có bridges */ }
         return jobs;
     }
+
+    public Task<GlPipeline> CancelPipelineAsync(long projectId, long pipelineId, CancellationToken ct) =>
+        SendAsync<GlPipeline>(HttpMethod.Post, $"projects/{projectId}/pipelines/{pipelineId}/cancel", null, ct);
 
     public Task<GlPipeline> GetPipelineAsync(long projectId, long pipelineId, CancellationToken ct) =>
         SendAsync<GlPipeline>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}", null, ct);

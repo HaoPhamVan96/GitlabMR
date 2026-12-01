@@ -235,6 +235,19 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .btn.sm{height:26px;padding:0 9px;font-size:12px;gap:5px}
 .btn .cnt{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:10.5px;display:inline-grid;place-items:center}
 .hint2{margin-left:8px;font-weight:400;color:var(--faint);font-size:12px}
+.pbody{flex:1;overflow:auto;padding:8px 10px}
+.pg{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.pgh{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;font-size:12.5px;background:var(--line2)}
+.pgh .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.pgh .tm{color:var(--faint);font-size:11.5px}
+.pgh>svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;color:var(--muted);transition:transform .15s;flex:none}
+.pg.closed .pgh>svg{transform:rotate(-90deg)} .pg.closed .pr{display:none}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 80px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
+.pr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pr .nm .ns{color:var(--faint)}
+.pr .tx{color:var(--muted);font-size:11.5px;margin-left:6px}
+.pr .el{color:var(--muted);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+.pr .pa{display:flex;gap:2px;justify-content:flex-end} .pr .pa .icon{width:24px;height:24px} .pr .st{max-width:none}
+.pempty{color:var(--faint);text-align:center;padding:30px 10px}
 .mrtext{flex:1;margin:0;border:0;outline:none;resize:none;background:none;padding:10px 12px;
   font:11.5px/1.6 "Cascadia Mono",Consolas,monospace;user-select:text;white-space:pre;overflow:auto}
 .l-success{color:var(--ok)} .l-warn{color:var(--warn)} .l-error{color:var(--err)} .l-t{color:var(--faint)}
@@ -374,19 +387,8 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
   <button id="btnBranches" class="icon" title="Tải lại branch từ GitLab (của các project đang chọn)"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.3L21 15M21 20v-5h-5"/></svg></button>
   <span id="sepMr" class="sep"></span>
   <label id="mergeSw" class="switch" title="Tạo xong merge luôn"><input id="merge" type="checkbox"><span class="tr"></span>Merge</label>
-  <button id="btnPipe" class="btn sm" title="Chạy pipeline mới trên 1 branch cho các project đã tick – không tạo MR, không merge"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Pipeline</button>
   <button id="btnOpts" class="icon" title="Tuỳ chọn khác"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
 
-  <div id="pipePop" class="card pop" hidden>
-    <label class="f" for="pipeRef">Chạy pipeline trên branch</label>
-    <input id="pipeRef" class="in" list="pipeList" placeholder="testing2" spellcheck="false" autocomplete="off">
-    <datalist id="pipeList"></datalist>
-    <span class="hint">Chạy pipeline mới (như Run pipeline trên GitLab) cho các project đang tick. Không tạo MR, không merge.</span>
-    <div style="display:flex;gap:6px;justify-content:flex-end;margin-top:6px">
-      <button id="pipeCheck" class="btn sm" title="Xem project nào có branch này, chưa chạy gì">Kiểm tra</button>
-      <button id="pipeRun" class="btn sm primary">Chạy pipeline</button>
-    </div>
-  </div>
   <div id="pop" class="card pop" hidden>
     <label class="opt"><input id="autoMerge" type="checkbox" class="chk">Pipeline đang chạy → tự merge khi pass</label>
     <label class="opt"><input id="removeSource" type="checkbox" class="chk">Xoá branch nguồn sau khi merge</label>
@@ -417,6 +419,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 <footer class="foot">
   <button id="btnLog" class="icon" title="Nhật ký"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
   <span id="logBadge" class="badge" hidden></span>
+  <button id="btnPipes" class="btn sm" title="Pipeline của các lượt Tạo MR / merge / Chạy pipeline – chạy nền, không khoá app"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Pipeline <span id="pipeBadge" class="cnt" hidden></span></button>
   <button id="btnMr" class="btn sm" title="Xem / copy link kết quả (MR, branch)" hidden><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link <span id="nMr" class="cnt"></span></button>
   <div id="sum" class="sum"></div>
   <button id="btnStop" class="btn danger" hidden>Dừng</button>
@@ -427,6 +430,17 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 <div id="logp" class="card logp" hidden>
   <div class="hd">Nhật ký<button id="logClear" class="icon" title="Xoá"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button id="logClose" class="icon" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <pre id="log"></pre>
+</div>
+
+<div id="pipesp" class="card logp" hidden>
+  <div class="hd">Pipeline <span id="pipeSum" class="hint2" style="margin-left:8px;font-weight:400"></span>
+    <span style="flex:1"></span>
+    <input id="pipeRef" class="in" list="pipeList" placeholder="branch, vd testing2" spellcheck="false" autocomplete="off" style="width:170px;height:28px">
+    <datalist id="pipeList"></datalist>
+    <button id="pipeRun" class="btn sm primary" style="margin-left:6px" title="Chạy pipeline mới trên branch này cho các project đang tick">Chạy pipeline mới</button>
+    <button id="pipeClear" class="btn sm" style="margin-left:6px" title="Xoá các lượt đã chạy xong khỏi panel">Xoá lượt xong</button>
+    <button id="pipeClose" class="icon" style="margin-left:4px" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="pipeBody" class="pbody"></div>
 </div>
 
 <div id="mrp" class="card logp" hidden>
@@ -584,7 +598,7 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const COPY = '<svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
 const EXT = '<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>';
 
-const S = { projects: [], sel: new Set(), st: {}, pipe: {}, wsList: [], wsActive: null, wsHasToken: false, stCache: {}, fresh: false, busy: false, connected: false, errs: 0, remote: [], remoteTotal: 0, history: [], hidden: 0, tab: 'all' };
+const S = { projects: [], sel: new Set(), st: {}, pipe: {}, pipeItems: {}, rounds: [], pgOpen: {}, wsList: [], wsActive: null, wsHasToken: false, stCache: {}, fresh: false, busy: false, connected: false, errs: 0, remote: [], remoteTotal: 0, history: [], hidden: 0, tab: 'all' };
 const STAR = '<svg viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>';
 const inTab = p => S.tab === 'all' || p.fav;
 const tabProjects = () => S.projects.filter(inTab);
@@ -616,7 +630,7 @@ function applyMode() {
   $('#source').title = br ? 'Branch gốc để tách ra (vd: prod)' : 'Branch nguồn của MR';
   $('#target').title = br ? 'Tên branch mới sẽ tạo trên mọi repo đã tick' : 'Branch đích của MR';
   const rv = review();
-  for (const id of ['#swap', '#sepMr', '#mergeSw', '#btnOpts', '#btnPipe']) $(id).hidden = br || rv;
+  for (const id of ['#swap', '#sepMr', '#mergeSw', '#btnOpts']) $(id).hidden = br || rv;
   $('#arrow').hidden = !br;
   $('#source').parentElement.hidden = rv;   // duyệt change chỉ cần branch đích (tuỳ chọn)
   if (rv) {
@@ -633,7 +647,7 @@ function applyMode() {
   });
   $('#btnCheck').textContent = rv ? 'Tải change' : 'Kiểm tra';
   $('#btnCheck').title = rv ? 'Tải change đang mở của các repo đã tick (không tick = mọi repo trong tab)' : 'Kiểm tra trước, chưa tạo gì';
-  if (br || rv) { $('#pop').hidden = true; $('#btnOpts').classList.remove('on'); $('#pipePop').hidden = true; $('#btnPipe').classList.remove('on'); }
+  if (br || rv) { $('#pop').hidden = true; $('#btnOpts').classList.remove('on'); }
   runLabel();
 }
 function setMode(m) {
@@ -922,6 +936,7 @@ function runLabel() {
   const label = S.mode === 'branch' ? 'Tạo branch' : $('#merge').checked ? 'Tạo & merge' : 'Tạo MR';
   $('#btnRun').textContent = label + (n ? ` (${n})` : '');
   $('#autoMerge').disabled = !$('#merge').checked;
+  $('#pipeRun').textContent = 'Chạy pipeline mới' + (n ? ` (${n})` : '');
 }
 
 /* ---------- list */
@@ -971,7 +986,6 @@ function rowHtml(p) {
   }
   if (s) badge =`<span class="st st-${s.cls}" title="${esc(s.text)}">${s.spin ? '<i class="spin"></i>' : ''}<span>${esc(s.text)}</span></span>`;
   const link = s?.url ? `<a class="mr" href="#" data-copy="${esc(s.url)}" title="Copy link MR">${COPY}</a><a class="mr" href="#" data-url="${esc(s.url)}" title="Mở MR">${EXT}</a>` : '';
-  badge += pipeChip(S.pipe[p.id], p.id);
   return `<label class="row" data-id="${p.id}" title="${esc(p.path)}${p.defaultBranch ? ' · default: ' + esc(p.defaultBranch) : ''}">` +
     `<input type="checkbox" class="chk" ${on ? 'checked' : ''} ${S.busy ? 'disabled' : ''}>` +
     `<button class="fav${p.fav ? ' on' : ''}" data-fav="1" title="${p.fav ? 'Bỏ khỏi Favorite' : 'Thêm vào Favorite'}">${STAR}</button>` +
@@ -982,7 +996,7 @@ const PIPE = {
   success: ['ok', '✓ pass'], failed: ['err', '✗ fail'], running: ['info', 'running', 1], wait: ['mute', 'tìm…', 1],
   pending: ['warn', '⏳ pending'], created: ['warn', '⏳ pending'], waiting_for_resource: ['warn', '⏳ chờ runner'], preparing: ['warn', '⏳ chuẩn bị'],
   scheduled: ['warn', '⏳ hẹn giờ'], manual: ['warn', '▶ manual'], canceled: ['mute', '⊘ huỷ'], skipped: ['mute', '⤼ skip'],
-  none: ['mute', '– chưa có'], error: ['err', '! lỗi'],
+  none: ['mute', '– chưa có'], error: ['err', '! lỗi'], creating: ['mute', 'đang tạo…', 1],
 };
 /* Trạng thái job / stage → (màu, ký hiệu). Job fail nhưng allow_failure → vàng "!" như GitLab */
 function jobKind(st, af) {
@@ -1030,7 +1044,7 @@ function pipePopHtml(x) {
 }
 let pipePopId = null, pipePopT = 0;
 function showPipePop(el, id) {
-  const x = S.pipe[id]; if (!x) return;
+  const x = S.pipe[id] || S.pipeItems[id]; if (!x) return;
   clearTimeout(pipePopT);
   const pop = $('#ciPop');
   pipePopId = id; pop.innerHTML = pipePopHtml(x);
@@ -1085,9 +1099,10 @@ function updateMr() {
 }
 function copyText(text, what) { if (!text) return; send('copy', { text }); toast(`Đã copy ${what}`); }
 function showPanel(id) {
-  for (const x of ['#logp', '#mrp']) if (x !== id) $(x).hidden = true;
+  for (const x of ['#logp', '#mrp', '#pipesp']) if (x !== id) $(x).hidden = true;
   const p = $(id); p.hidden = !p.hidden;
   $('#btnLog').classList.toggle('on', !$('#logp').hidden);
+  $('#btnPipes').classList.toggle('on', !$('#pipesp').hidden);
   return !p.hidden;
 }
 
@@ -1161,38 +1176,62 @@ function run(dryRun) {
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; send('run', payload); };
 }
-/* ---------- Chạy pipeline mới trên 1 branch (không MR) */
-function pipeOpen() {
-  const p = $('#pipePop'); p.hidden = !p.hidden; $('#btnPipe').classList.toggle('on', !p.hidden);
-  $('#pop').hidden = true; $('#btnOpts').classList.remove('on');
-  if (p.hidden) return;
-  $('#pipeList').innerHTML = (AC_ALL || []).slice(0, 300).map(b => `<option value="${esc(b.name)}">`).join('');
-  if (!$('#pipeRef').value) $('#pipeRef').value = $('#target').value.trim();
-  $('#pipeRun').textContent = 'Chạy pipeline' + (chosen().length ? ` (${chosen().length})` : '');
-  $('#pipeRef').focus(); $('#pipeRef').select();
+/* ---------- Panel Pipeline: mỗi lượt Tạo MR / merge / Chạy pipeline 1 nhóm, chạy nền, không khoá app */
+const CHEV = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
+const RETRY = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.3L21 15M21 20v-5h-5"/></svg>';
+const STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+const pipeLive = it => !it.final;
+function pipeElapsed(it) {
+  if (it.final || !it.started) return fmtDur(it.duration);
+  return fmtDur(Math.max(0, (Date.now() - new Date(it.started)) / 1000));
 }
-function pipeRun(dryRun) {
-  if (S.busy) return;
+function roundSum(r) {
+  const n = r.items.length, done = r.items.filter(i => i.final).length, fail = r.items.filter(i => i.final && ['failed', 'error'].includes(i.status)).length;
+  if (done < n) return `<span class="st st-info"><i class="spin"></i><span>${done}/${n} xong</span></span>`;
+  if (fail) return `<span class="st st-err"><span>${fail} fail</span></span>`;
+  return r.items.every(i => i.status === 'success') ? '<span class="st st-ok"><span>Pass hết</span></span>' : '<span class="st st-mute"><span>Xong</span></span>';
+}
+function renderPipes() {
+  const live = S.rounds.reduce((a, r) => a + r.items.filter(pipeLive).length, 0);
+  $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live;
+  $('#pipeSum').textContent = live ? `${live} đang chạy · vẫn tạo / merge lượt khác bình thường` : S.rounds.length ? 'Không có pipeline nào đang chạy' : '';
+  $('#pipeRun').textContent = 'Chạy pipeline mới' + (chosen().length ? ` (${chosen().length})` : '');
+  if ($('#pipesp').hidden) return;
+  if (!S.rounds.length) { $('#pipeBody').innerHTML = '<div class="pempty">Chưa có lượt nào. Tạo MR / merge, hoặc nhập branch rồi bấm Chạy pipeline mới – pipeline sẽ hiện ở đây.</div>'; return; }
+  $('#pipeBody').innerHTML = S.rounds.map((r, ri) => {
+    const open = S.pgOpen[r.id] ?? (ri === 0 || r.items.some(pipeLive));
+    const t = new Date(r.at);
+    return `<div class="pg${open ? '' : ' closed'}" data-r="${esc(r.id)}"><div class="pgh">${CHEV}<span class="tt" title="${esc(r.title)}">${esc(r.title)}</span>` +
+      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}</div>` +
+      r.items.map(it => {
+        const key = r.id + ':' + it.id, i = it.path.lastIndexOf('/');
+        const acts = (it.pid && !it.final ? `<button class="icon" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Huỷ pipeline">${STOP}</button>` : '') +
+          (it.final && it.ref ? `<button class="icon" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="Chạy lại: pipeline mới trên ${esc(it.ref)}">${RETRY}</button>` : '') +
+          (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Mở trên GitLab">${EXT}</button>` : '');
+        const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>Đang tạo…</span></span>` : pipeChip(it, key);
+        return `<div class="pr"><span class="nm" title="${esc(it.path)} · ${esc(it.text)}"><span class="ns">${esc(it.path.slice(0, i + 1))}</span>${esc(it.path.slice(i + 1))}` +
+          `<span class="tx">${esc(it.text)}</span></span>${chip}<span class="el" ${!it.final && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
+      }).join('') + '</div>';
+  }).join('');
+}
+setInterval(() => document.querySelectorAll('#pipeBody [data-since]').forEach(e => { e.textContent = fmtDur((Date.now() - new Date(e.dataset.since)) / 1000); }), 1000);
+function pipeRunNew() {
   if (!S.connected) return toast('Kết nối trước đã', true);
   const ref = $('#pipeRef').value.trim();
-  if (!ref) return toast('Nhập branch cần chạy pipeline', true);
+  if (!ref) { $('#pipeRef').focus(); return toast('Nhập branch cần chạy pipeline', true); }
   const list = chosen();
-  if (!list.length) return toast('Chưa chọn project nào', true);
-  const payload = { mode: 'pipeline', ref, dryRun, ids: list.map(p => p.id) };
-  S.pair = `pipeline ${ref}`;
-  $('#pipePop').hidden = true; $('#btnPipe').classList.remove('on');
-  if (dryRun) return send('run', payload);
+  if (!list.length) return toast('Tick các project cần chạy pipeline trước', true);
   $('#mTitle').textContent = `Chạy pipeline cho ${list.length} project?`;
   $('#mPair').textContent = `Branch ${ref}`;
   $('#mList').innerHTML = list.map(p => `<li>${esc(p.ns + p.name)}</li>`).join('');
   $('#mWarn').hidden = true;
   $('#mYes').textContent = 'Chạy pipeline';
   $('#modal').hidden = false; $('#mYes').focus();
-  $('#mYes').onclick = () => { $('#modal').hidden = true; send('run', payload); };
+  $('#mYes').onclick = () => { $('#modal').hidden = true; S.pgOpen = {}; send('pipeRun', { ref, ids: list.map(p => p.id) }); };
 }
 function setBusy(b) {
   S.busy = b;
-  for (const id of ['#btnConnect', '#btnCheck', '#btnRun', '#btnPipe', '#url', '#token', '#source', '#target', '#swap', '#btnBranches', '#btnReload', '#btnAdd', '#wsAdd', '#wsDel', '#wsName']) $(id).disabled = b;
+  for (const id of ['#btnConnect', '#btnCheck', '#btnRun', '#url', '#token', '#source', '#target', '#swap', '#btnBranches', '#btnReload', '#btnAdd', '#wsAdd', '#wsDel', '#wsName']) $(id).disabled = b;
   document.querySelectorAll('#modeSeg button, #kindSeg button').forEach(x => x.disabled = b);
   $('#gUser').disabled = b;
   renderWsTabs();
@@ -1232,7 +1271,7 @@ const H = {
   wsInfo(d) {
     // Chuyển sang workspace khác: nạp cấu hình của nó, xoá danh sách đang hiện
     S.wsActive = d.id; S.wsHasToken = !!d.hasToken;
-    S.connected = false; S.projects = []; S.sel = new Set(); S.st = {}; S.pipe = {}; S.remote = []; S.remoteTotal = 0; S.hidden = 0;
+    S.connected = false; S.projects = []; S.sel = new Set(); S.st = {}; S.pipe = {}; S.pipeItems = {}; S.rounds = []; S.remote = []; S.remoteTotal = 0; S.hidden = 0;
     resetChanges();
     $('#wsName').value = d.name || ''; $('#url').value = (d.sources || []).join('\n'); $('#ssl').checked = !!d.ignoreSsl;
     $('#token').value = ''; tokenHint();
@@ -1275,6 +1314,14 @@ const H = {
     b.title = `Tải lại branch gợi ý (của các repo đang tick) — lần tải trước: ${ago(d.at) || '?'}, ${S.remote.length} branch / ${S.remoteTotal} project`;
     if (b.classList.contains('spinning')) toast(`Đã tải ${S.remote.length} branch từ ${S.remoteTotal} project`);
     b.classList.remove('spinning');
+  },
+  pipeRounds(d) {
+    if (d.wsId !== S.wsActive) return;
+    S.rounds = d.rounds || [];
+    S.pipe = {}; S.pipeItems = {};
+    for (const r of S.rounds) for (const it of r.items) { S.pipeItems[r.id + ':' + it.id] = it; if (!S.pipe[it.id]) S.pipe[it.id] = it; } // dòng project: pipeline của lượt mới nhất
+    renderPipes();
+    if (pipePopId != null && !$('#ciPop').hidden) { const x = S.pipe[pipePopId] || S.pipeItems[pipePopId]; if (x) $('#ciPop').innerHTML = pipePopHtml(x); }
   },
   pipe(d) {
     if (d.wsId !== S.wsActive) return;
@@ -1511,14 +1558,9 @@ $('#ac').addEventListener('mousemove', e => {
   AC.idx = +it.dataset.i; acHighlight();
 });
 for (const id of ['#merge', '#autoMerge', '#removeSource', '#squash']) $(id).addEventListener('change', () => { runLabel(); saveOpts(); });
-$('#btnPipe').onclick = e => { e.stopPropagation(); pipeOpen(); };
-$('#pipeRun').onclick = () => pipeRun(false);
-$('#pipeCheck').onclick = () => pipeRun(true);
-$('#pipeRef').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pipeRun(false); } else if (e.key === 'Escape') { e.stopPropagation(); $('#pipePop').hidden = true; $('#btnPipe').classList.remove('on'); } });
 $('#btnOpts').onclick = e => { e.stopPropagation(); const p = $('#pop'); p.hidden = !p.hidden; $('#btnOpts').classList.toggle('on', !p.hidden); };
 document.addEventListener('click', e => {
   if (!$('#pop').hidden && !e.target.closest('#pop') && !e.target.closest('#btnOpts')) { $('#pop').hidden = true; $('#btnOpts').classList.remove('on'); }
-  if (!$('#pipePop').hidden && !e.target.closest('#pipePop') && !e.target.closest('#btnPipe')) { $('#pipePop').hidden = true; $('#btnPipe').classList.remove('on'); }
 });
 
 $('#filter').addEventListener('input', render);
@@ -1572,12 +1614,38 @@ $('#btnCheck').onclick = () => run(true);
 $('#btnRun').onclick = () => run(false);
 $('#btnStop').onclick = () => send('stop');
 $('#mNo').onclick = () => $('#modal').hidden = true;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); } });
 
 $('#btnLog').onclick = () => {
   if (showPanel('#logp')) { S.errs = 0; $('#logBadge').hidden = true; $('#log').scrollTop = $('#log').scrollHeight; }
 };
 $('#logClose').onclick = () => { $('#logp').hidden = true; $('#btnLog').classList.remove('on'); };
+$('#btnPipes').onclick = () => {
+  if (!showPanel('#pipesp')) return;
+  $('#pipeList').innerHTML = (AC_ALL || []).slice(0, 300).map(b => `<option value="${esc(b.name)}">`).join('');
+  if (!$('#pipeRef').value) $('#pipeRef').value = $('#target').value.trim();
+  renderPipes();
+};
+$('#pipeClose').onclick = () => { $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); };
+$('#pipeRun').onclick = pipeRunNew;
+$('#pipeRef').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pipeRunNew(); } });
+$('#pipeClear').onclick = () => send('pipeClear');
+$('#pipeBody').addEventListener('click', e => {
+  const b = e.target.closest('[data-act],[data-url]');
+  if (b) {
+    e.preventDefault(); e.stopPropagation();
+    if (b.dataset.url) return send('open', { url: b.dataset.url });
+    return send(b.dataset.act === 'cancel' ? 'pipeCancel' : 'pipeRetry', { round: b.dataset.r, id: +b.dataset.id });
+  }
+  const h = e.target.closest('.pgh');
+  if (h) { const g = h.parentElement; g.classList.toggle('closed'); S.pgOpen[g.dataset.r] = !g.classList.contains('closed'); }
+});
+$('#pipeBody').addEventListener('mouseover', e => { const c = e.target.closest('[data-pipe]'); if (c) showPipePop(c, c.dataset.pipe); });
+$('#pipeBody').addEventListener('mouseout', e => {
+  const c = e.target.closest('[data-pipe]');
+  if (c && !c.contains(e.relatedTarget) && !e.relatedTarget?.closest?.('#ciPop')) hidePipePop();
+});
+$('#pipeBody').addEventListener('scroll', () => hidePipePop(true));
 $('#btnMr').onclick = () => { if (showPanel('#mrp')) $('#mrText').value = mrText(); };
 $('#mrClose').onclick = () => $('#mrp').hidden = true;
 $('#mrCopy').onclick = () => copyText(mrText(), `${mrItems().length} link MR`);

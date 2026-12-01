@@ -159,6 +159,7 @@ public sealed partial class AppHost
                     if (!_updaterStarted) { _updaterStarted = true; _updater.Start(_life.Token); }
                     await SwitchAsync(_ws.Id);
                     StartAllAuto();
+                    StartPipeLoop();
                     break;
                 case "autoSave":
                     SaveAuto(m);
@@ -174,6 +175,18 @@ public sealed partial class AppHost
                     break;
                 case "autoTestArgo":
                     await AutoTestArgoAsync(m);
+                    break;
+                case "pipeRun":
+                    PipeRun(m);
+                    break;
+                case "pipeRetry":
+                    PipeRetry(m);
+                    break;
+                case "pipeCancel":
+                    await PipeCancelAsync(m);
+                    break;
+                case "pipeClear":
+                    PipeClear();
                     break;
                 case "autoTestClaude":
                     await AutoTestClaudeAsync(Str(m, "claudePath"), Str(m, "claudeModel"));
@@ -338,7 +351,6 @@ public sealed partial class AppHost
     // ================================================================ workspaces
     private async Task SwitchAsync(string id)
     {
-        if (_ws.Id != id) StopUiPipelines();
         _ws =_cfg.Workspaces.FirstOrDefault(w => w.Id == id) ?? _cfg.Workspaces[0];
         _cfg.ActiveWorkspace = _ws.Id;
         TrySave();
@@ -360,6 +372,7 @@ public sealed partial class AppHost
             username = _ws.Username,
             auto = AutoView(_ws),
         });
+        if (_ws.Kind == "gitlab") SendPipes(_ws.Id);
 
         var st = St;
         if (!st.IsConnected) TryLoadCache(_ws, st);  // mở app / tab lần đầu trong phiên: lấy từ cache
@@ -686,14 +699,7 @@ public sealed partial class AppHost
 
         var dryRun = Bool(m, "dryRun");
         var branchMode = Str(m, "mode") == "branch";
-        var pipeMode = Str(m, "mode") == "pipeline";
         var glab = gl as GitLabClient; // MR chỉ có trên GitLab
-        if (pipeMode)
-        {
-            if (glab == null) throw new GitLabException("Chạy pipeline chỉ dùng cho GitLab.");
-            await RunPipelinesAsync(st, glab, Str(m, "ref"), Ids(m), dryRun, ct);
-            return;
-        }
         if (!branchMode && glab == null) throw new GitLabException("Gerrit: chế độ MR dùng nút Tải change / Submit.");
         string source, target;
         if (branchMode)
@@ -771,59 +777,11 @@ public sealed partial class AppHost
         }).ToList();
 
         var results = await Task.WhenAll(tasks);
-        if (!dryRun && !branchMode && glab != null) WatchUiPipelines(glab, targets.Zip(results).ToList());
+        if (!dryRun && !branchMode && glab != null) WatchUiPipelines(glab, targets.Zip(results).ToList(), $"{(opts.Merge ? "Tạo & merge" : "Tạo MR")} {source} → {target}");
         var counts = results.GroupBy(x => x.Outcome).ToDictionary(g => g.Key.ToString(), g => g.Count());
         Send(new { type = "done", dryRun, counts });
         Log($"── Xong {results.Length} project: " +
             string.Join(", ", results.GroupBy(x => x.Outcome).Select(g => $"{g.Key} {g.Count()}")), LogKind.Success);
-    }
-
-    /// <summary>Chạy pipeline mới trên 1 branch cho các project đã tick (không tạo MR). dryRun: chỉ xem branch có chưa.</summary>
-    private async Task RunPipelinesAsync(WsState st, GitLabClient gl, string refName, List<long> ids, bool dryRun, CancellationToken ct)
-    {
-        refName = refName.Trim();
-        if (refName.Length == 0) throw new GitLabException("Nhập branch cần chạy pipeline.");
-        var targets = ids.Where(st.Projects.ContainsKey).Select(id => st.Projects[id]).ToList();
-        if (targets.Count == 0) throw new GitLabException("Chưa chọn project nào.");
-        _cfg.RememberBranch(refName);
-        TrySave();
-        Send(new { type = "branches", branches = _cfg.BranchHistory });
-        Log($"── [{_ws.Name}] {(dryRun ? "Kiểm tra" : "Chạy")} pipeline trên {refName} · {targets.Count} project", LogKind.Info);
-        foreach (var p in targets) Send(new { type = "row", id = p.Id, state = "wait" });
-
-        using var gate = new SemaphoreSlim(MaxParallel);
-        var results = await Task.WhenAll(targets.Select(async p =>
-        {
-            MrResult res;
-            try
-            {
-                await gate.WaitAsync(ct);
-                try
-                {
-                    Send(new { type = "row", id = p.Id, state = "run" });
-                    if (!await gl.BranchExistsAsync(p.Id, refName, ct)) res = new MrResult(MrOutcome.MissingBranch, $"Không có branch {refName}");
-                    else if (dryRun) res = new MrResult(MrOutcome.Ready, $"Có branch {refName} – sẵn sàng chạy pipeline");
-                    else
-                    {
-                        var pl = await gl.CreatePipelineAsync(p.Id, refName, ct);
-                        res = new MrResult(MrOutcome.PipelineCreated, $"Pipeline #{pl.Id} trên {refName} ({pl.Status})", pl.WebUrl);
-                        Log($"[{p.PathWithNamespace}] Pipeline #{pl.Id} trên {refName} {pl.WebUrl}", LogKind.Success);
-                    }
-                }
-                finally { gate.Release(); }
-            }
-            catch (Exception ex)
-            {
-                res = new MrResult(MrOutcome.Failed, ex is OperationCanceledException ? "Đã dừng" : Describe(ex));
-                if (ex is not OperationCanceledException) Log($"[{p.PathWithNamespace}] Pipeline: {res.Message}", LogKind.Error);
-            }
-            SendRow(p, res);
-            return res;
-        }));
-        if (!dryRun) WatchUiPipelines(gl, targets.Zip(results).ToList());
-        var counts = results.GroupBy(x => x.Outcome).ToDictionary(g => g.Key.ToString(), g => g.Count());
-        Send(new { type = "done", dryRun, counts });
-        Log($"── Xong {results.Length} project: " + string.Join(", ", results.GroupBy(x => x.Outcome).Select(g => $"{g.Key} {g.Count()}")), LogKind.Success);
     }
 
     private void SendRow(GlProject p, MrResult r) =>
