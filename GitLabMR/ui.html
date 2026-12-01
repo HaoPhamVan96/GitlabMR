@@ -1182,7 +1182,7 @@ const RETRY = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3
 const STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const pipeLive = it => !it.final;
 function pipeElapsed(it) {
-  if (it.final || !it.started) return fmtDur(it.duration);
+  if (it.final || it.done || !it.started) return fmtDur(it.duration);
   return fmtDur(Math.max(0, (Date.now() - new Date(it.started)) / 1000));
 }
 function roundSum(r) {
@@ -1210,7 +1210,7 @@ function renderPipes() {
           (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Mở trên GitLab">${EXT}</button>` : '');
         const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>Đang tạo…</span></span>` : pipeChip(it, key);
         return `<div class="pr"><span class="nm" title="${esc(it.path)} · ${esc(it.text)}"><span class="ns">${esc(it.path.slice(0, i + 1))}</span>${esc(it.path.slice(i + 1))}` +
-          `<span class="tx">${esc(it.text)}</span></span>${chip}<span class="el" ${!it.final && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
+          `<span class="tx">${esc(it.text)}</span></span>${chip}<span class="el" ${!it.final && !it.done && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
       }).join('') + '</div>';
   }).join('');
 }

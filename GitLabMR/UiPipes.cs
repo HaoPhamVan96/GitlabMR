@@ -36,6 +36,8 @@ public sealed partial class AppHost
         public DateTime? Started { get; set; }
         public double? Duration { get; set; }
         public bool Final { get; set; }
+        /// <summary>Pipeline đang hiện đã chạy xong (đồng hồ dừng), dù dòng còn chờ (vd chờ auto-merge).</summary>
+        public bool Done { get; set; }
         public DateTime Since { get; set; } = DateTime.Now;
         public List<JsonObject>? Jobs { get; set; }
     }
@@ -43,6 +45,8 @@ public sealed partial class AppHost
     private const int MaxRounds = 12;
     private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(8), UiPipeMax = TimeSpan.FromHours(3);
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
+    /// <summary>Merge xong quá chừng này chưa thấy pipeline trên branch đích thì thôi chờ.</summary>
+    private static readonly TimeSpan NoPipeAfterMerge = TimeSpan.FromMinutes(10);
     private readonly Dictionary<string, List<PipeRound>> _rounds = new();   // wsId -> lượt (mới nhất trước); khoá bằng chính dict
     private readonly Dictionary<string, (string Key, GitLabClient Gl)> _pipeGl = new();
     private readonly SemaphoreSlim _pipeWake = new(0, 1);
@@ -92,7 +96,7 @@ public sealed partial class AppHost
                 items = r.Items.Select(i => new
                 {
                     id = i.ProjectId, path = i.Path, kind = i.Kind, mrUrl = i.MrUrl, status = i.Status, url = i.Url, text = i.Text,
-                    pid = i.Pid, @ref = i.Ref, started = i.Started, duration = i.Duration, final = i.Final, jobs = i.Jobs,
+                    pid = i.Pid, @ref = i.Ref, started = i.Started, duration = i.Duration, final = i.Final, done = i.Done, jobs = i.Jobs,
                 }).ToList(),
             }).ToList();
         Send(new { type = "pipeRounds", wsId, rounds });
@@ -220,7 +224,7 @@ public sealed partial class AppHost
     {
         if (FindItem(m) is not var (it, ws)) throw new GitLabException("Không còn dòng này – mở lại panel.");
         if (string.IsNullOrEmpty(it.Ref)) throw new GitLabException("Chưa biết branch của pipeline này – đợi tìm xong pipeline rồi chạy lại.");
-        lock (_rounds) { it.Kind = "run"; it.Pid = null; it.Status = "creating"; it.Text = "Đang tạo pipeline…"; it.Final = false; it.Url = null; it.Jobs = null; it.Started = null; it.Duration = null; }
+        lock (_rounds) { it.Kind = "run"; it.Pid = null; it.Status = "creating"; it.Text = "Đang tạo pipeline…"; it.Final = false; it.Done = false; it.Url = null; it.Jobs = null; it.Started = null; it.Duration = null; }
         SendPipes(ws.Id);
         _ = Task.Run(() => CreatePipelinesAsync(ws, new() { it }));
     }
@@ -305,8 +309,15 @@ public sealed partial class AppHost
             {
                 it.Ref = mr.TargetBranch;
                 var sha = mr.MergeCommitSha ?? mr.SquashCommitSha ?? mr.Sha;
-                pl = sha == null ? null : (await gl.GetPipelinesAsync(it.ProjectId, sha, ct)).FirstOrDefault();
-                if (pl == null) { it.Status = "pending"; it.Text = $"Đã merge vào {mr.TargetBranch}, chờ pipeline khởi chạy…"; it.Url = it.MrUrl; return; }
+                pl = await gl.FindMergePipelineAsync(it.ProjectId, sha, mr.TargetBranch, mr.MergedAt, ct);
+                if (pl == null)
+                {
+                    it.Url = it.MrUrl; it.Jobs = null; it.Started = null; it.Duration = null;
+                    if (DateTime.Now - (mr.MergedAt?.ToLocalTime() ?? it.Since) > NoPipeAfterMerge)
+                    { it.Status = "none"; it.Text = $"Đã merge vào {mr.TargetBranch}, không có pipeline nào chạy sau merge"; it.Final = true; }
+                    else { it.Status = "pending"; it.Text = $"Đã merge vào {mr.TargetBranch}, chờ pipeline khởi chạy…"; }
+                    return;
+                }
                 pl = await gl.GetPipelineAsync(it.ProjectId, pl.Id, ct); // lấy đủ giờ chạy
                 text = $"Pipeline #{pl.Id} trên {pl.Ref} (sau merge)";
                 final = UiPipeDone.Contains(pl.Status);
@@ -323,9 +334,9 @@ public sealed partial class AppHost
                     return;
                 }
                 pl = await gl.GetPipelineAsync(it.ProjectId, hp.Id, ct);
-                text = $"Pipeline #{pl.Id} của MR";
                 // Chờ auto-merge: pipeline MR pass rồi còn pipeline trên branch đích sau khi merge
                 final = UiPipeDone.Contains(pl.Status) && (it.Outcome != nameof(MrOutcome.AutoMerge) || pl.Status != "success");
+                text = !final && pl.Status == "success" ? $"Pipeline #{pl.Id} của MR pass, chờ auto-merge…" : $"Pipeline #{pl.Id} của MR";
             }
         }
 
@@ -341,7 +352,9 @@ public sealed partial class AppHost
         catch (Exception ex) when (ex is not OperationCanceledException) { /* không đọc được job: vẫn hiện trạng thái pipeline */ }
 
         it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
-        it.Started = pl.StartedAt ?? pl.CreatedAt; it.Duration = pl.Duration;
+        it.Started = pl.StartedAt ?? pl.CreatedAt;
+        it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } st0 ? (fin - st0).TotalSeconds : null);
+        it.Done = UiPipeDone.Contains(pl.Status);
         it.Ref ??= pl.Ref;
         if (jobs != null) it.Jobs = jobs;
     }

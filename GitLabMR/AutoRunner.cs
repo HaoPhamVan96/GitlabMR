@@ -67,6 +67,8 @@ public sealed partial class AppHost
         public required long Iid;
         public required string Label, MrUrl, Changes;
         public string? Sha;                       // commit merge trên branch đích (biết khi MR đã merge)
+        public string? Target;                    // branch đích (biết khi MR đã merge)
+        public DateTime? MergedAt;
         public DateTime Since = DateTime.Now;
     }
 
@@ -886,7 +888,12 @@ public sealed partial class AppHost
                 {
                     // Chưa merge (đang chờ auto-merge): MR merge xong mới có commit trên branch đích
                     var mr = await gl.GetMrAsync(p.Id, w.Iid, ct);
-                    if (mr.State == "merged") w.Sha = mr.MergeCommitSha ?? mr.SquashCommitSha ?? mr.Sha;
+                    if (mr.State == "merged")
+                    {
+                        w.Sha = mr.MergeCommitSha ?? mr.SquashCommitSha ?? mr.Sha;
+                        w.Target = mr.TargetBranch;
+                        w.MergedAt = mr.MergedAt ?? DateTime.Now;
+                    }
                     else if (mr.State is "closed" or "locked") { a.Pipes.Remove(w); continue; }
                     else
                     {
@@ -902,7 +909,18 @@ public sealed partial class AppHost
                 }
                 if (w.Sha == null) { a.Pipes.Remove(w); continue; }
 
-                var pl = (await gl.GetPipelinesAsync(p.Id, w.Sha, ct)).FirstOrDefault();
+                var pl = w.Target != null
+                    ? await gl.FindMergePipelineAsync(p.Id, w.Sha, w.Target, w.MergedAt, ct)
+                    : (await gl.GetPipelinesAsync(p.Id, w.Sha, ct)).FirstOrDefault();
+                if (pl == null && DateTime.Now - (w.MergedAt?.ToLocalTime() ?? w.Since) > NoPipeAfterMerge)
+                {
+                    // Repo không chạy pipeline sau merge (chỉ chạy cho MR, rules bỏ qua…): thôi chờ, không đợi tới 3 giờ
+                    a.Pipes.Remove(w);
+                    Log($"[Auto {ws.Name}] {w.Label}: không có pipeline nào chạy sau merge – thôi theo dõi", LogKind.Warn);
+                    await NotifyAsync(ws, "Không có pipeline sau merge",
+                        $"{w.Label}\nGerrit {w.Changes}\nĐã merge {(w.Target != null ? "vào " + w.Target : "")} nhưng {NoPipeAfterMerge.TotalMinutes:0} phút chưa thấy pipeline nào chạy.", w.MrUrl, pending: true);
+                    continue;
+                }
                 if (pl == null || !PipeDone.Contains(pl.Status))
                 {
                     if (DateTime.Now - w.Since > PipeWait)

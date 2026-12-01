@@ -142,6 +142,7 @@ public sealed class GlMergeRequest
     public bool Draft { get; set; }
     public string? MergeCommitSha { get; set; }
     public string? SquashCommitSha { get; set; }
+    public DateTime? MergedAt { get; set; }
     public GlPipeline? HeadPipeline { get; set; }
 }
 
@@ -154,6 +155,7 @@ public sealed class GlPipeline
     public string WebUrl { get; set; } = "";
     public DateTime? CreatedAt { get; set; }
     public DateTime? StartedAt { get; set; }
+    public DateTime? FinishedAt { get; set; }
     public double? Duration { get; set; }
 }
 
@@ -349,6 +351,24 @@ public sealed class GitLabClient : IBranchApi
         try { jobs.AddRange(await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/bridges?per_page=100", null, ct)); }
         catch (GitLabException) { /* GitLab cũ không có bridges */ }
         return jobs;
+    }
+
+    /// <summary>Pipeline mới nhất trên branch (mới nhất trước).</summary>
+    public Task<List<GlPipeline>> GetPipelinesByRefAsync(long projectId, string refName, CancellationToken ct) =>
+        SendAsync<List<GlPipeline>>(HttpMethod.Get,
+            $"projects/{projectId}/pipelines?ref={Esc(refName)}&order_by=id&sort=desc&per_page=10", null, ct);
+
+    /// <summary>
+    /// Pipeline chạy sau khi merge: theo commit merge, không có thì pipeline mới nhất trên branch đích tạo sau lúc merge
+    /// (repo không chạy pipeline đúng commit merge, squash / fast-forward…). null = chưa thấy.
+    /// </summary>
+    public async Task<GlPipeline?> FindMergePipelineAsync(long projectId, string? sha, string target, DateTime? mergedAt, CancellationToken ct)
+    {
+        if (sha != null && (await GetPipelinesAsync(projectId, sha, ct)).FirstOrDefault() is { } bySha) return bySha;
+        if (mergedAt == null) return null;
+        var since = mergedAt.Value.ToUniversalTime().AddMinutes(-1);
+        return (await GetPipelinesByRefAsync(projectId, target, ct))
+            .Where(p => p.CreatedAt?.ToUniversalTime() >= since).OrderBy(p => p.Id).FirstOrDefault();
     }
 
     public Task<GlPipeline> CancelPipelineAsync(long projectId, long pipelineId, CancellationToken ct) =>
