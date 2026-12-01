@@ -210,7 +210,7 @@ public sealed partial class AppHost
             gitlabMerge = f.GitLabMerge, notifySuccess = f.NotifySuccess,
             hasZalo = f.ZaloToken != null, zaloChats = f.ChatList, notifyPipeline = f.NotifyPipeline, autoResolve = f.AutoResolve, plusOneOnVeto = f.PlusOneOnVeto, plusOneKeyword = f.PlusOneKeyword, sassyBot = f.SassyBot, xlsxGuard = f.XlsxGuard, xlsxRepos = string.Join(", ", f.XlsxRepos),
             conflictFix = f.ConflictFix, conflictBranch = f.ConflictBranch, claudePath = f.ClaudePath ?? "", claudeModel = f.ClaudeModel ?? "",
-            argoWatch = f.ArgoWatch, argoUrl = f.ArgoUrl ?? "", argoUser = f.ArgoUser ?? "", hasArgo = f.ArgoSecret != null, argoSsl = f.ArgoIgnoreSsl, argoApps = ArgoAppsText(f.ArgoApps), argoWait = f.ArgoWaitMin, argoMonitor = f.ArgoMonitor,
+            argoWatch = f.ArgoWatch, argoUrl = f.ArgoUrl ?? "", argoUser = f.ArgoUser ?? "", hasArgo = f.ArgoSecret != null, argoSsl = f.ArgoIgnoreSsl, argoApps = ArgoAppsText(f.ArgoApps), argoWait = f.ArgoWaitMin, argoMonitor = f.ArgoMonitor, proxyList = f.Proxies,
             running = a.Loop != null, elsewhere = f.Enabled && a.Loop == null && _autoLock == null, lastRun = a.LastRun, text = a.LastText + (a.GlText.Length > 0 ? ", " + a.GlText : ""), error = a.LastError, jobs = a.Jobs.Count,
         };
     }
@@ -256,6 +256,7 @@ public sealed partial class AppHost
         f.ZaloChats = ParseChats(m);
         f.ZaloChatId = null;
         SaveArgo(m, f);
+        if (m["proxyList"] is JsonArray pl) f.Proxies = ParseProxyList(pl);
         if (f.Enabled && (f.Reviewers.Count == 0 || f.Owners.Count == 0))
             throw new GitLabException("Nhập reviewer (+1) và account dev trước khi bật Auto.");
         if (f.Enabled && f.GitLabWs?.Length > 0 && string.IsNullOrEmpty(f.GitLabTarget))
@@ -268,6 +269,7 @@ public sealed partial class AppHost
         else if (a.Loop != null) { StopAuto(_ws.Id); Log($"[Auto {_ws.Name}] Đã tắt", LogKind.Warn); }
         SendWsList();
         SendAutoState(_ws);
+        SendProxyProfiles();
         Send(new { type = "toast", text = f.Enabled ? (f.DryRun ? "Đã bật Auto (chạy thử)" : "Đã bật Auto") : "Đã lưu, Auto đang tắt" });
     }
 
@@ -663,7 +665,12 @@ public sealed partial class AppHost
         var rest = "/" + string.Join('/', segs[1..]);
         var hits = list.Where(p => p.Path.Split('/').Length == segs.Length
                                    && p.Path.EndsWith(rest, StringComparison.OrdinalIgnoreCase)).ToList();
-        return hits.Count == 1 ? hits[0] : null; // 0 hoặc nhiều repo khớp: không đoán, báo để kiểm tra
+        if (hits.Count == 1) return hits[0];
+        if (hits.Count > 1) return null; // nhiều repo khớp: không đoán, báo để kiểm tra
+        // Gerrit thiếu group đầu: api/common -> peoplex2024/api/common (chỉ khi đúng 1 repo khớp)
+        var tail = list.Where(p => p.Path.EndsWith("/" + gerritPath, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (tail.Count > 1) tail = tail.Where(p => p.Path.Split('/').Length == segs.Length + 1).ToList(); // ưu tiên chỉ thêm 1 group đầu
+        return tail.Count == 1 ? tail[0] : null;
     }
 
     private static GlProject ToGl(CachedProject p) => new()

@@ -108,6 +108,17 @@ public sealed class AutoFlow
     public int ArgoWaitMin { get; set; } = 15;
     /// <summary>Canh liên tục các app đã map (cả khi người khác merge tay): pod lỗi thì báo 1 lần, khoẻ lại thì báo.</summary>
     public bool ArgoMonitor { get; set; } = true;
+    /// <summary>File proxy cập nhật bằng cách thả file vào app (Gerrit → submit → merge GitLab).</summary>
+    public List<ProxyProfile> Proxies { get; set; } = new();
+}
+
+/// <summary>1 file proxy: sửa trên branch proxy của Gerrit rồi merge sang branch đích GitLab.</summary>
+public sealed class ProxyProfile
+{
+    public string Project { get; set; } = "";   // repo Gerrit, vd peoplex2024/api/api-gateway
+    public string Branch { get; set; } = "";    // branch proxy, vd feature/update_proxy
+    public string Path { get; set; } = "";      // đường dẫn file trong repo
+    public string Target { get; set; } = "";    // branch đích GitLab, vd testing2
 }
 
 public sealed class ArgoMap

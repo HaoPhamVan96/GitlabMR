@@ -236,6 +236,39 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .btn .cnt{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:10.5px;display:inline-grid;place-items:center}
 .hint2{margin-left:8px;font-weight:400;color:var(--faint);font-size:12px}
 .pbody{flex:1;overflow:auto;padding:8px 10px}
+.modal .card.pxbox{width:min(760px,94vw);max-height:90vh;display:flex;flex-direction:column;gap:10px}
+.pxh{display:flex;align-items:center;gap:10px} .pxh b{font-size:14px;white-space:nowrap}
+.pxinfo{font:12px/1.6 "Cascadia Mono",Consolas,monospace;color:var(--muted);background:var(--line2);border-radius:7px;padding:6px 10px;white-space:pre-wrap}
+.pxdrop{display:flex;flex-direction:column;align-items:center;gap:4px;padding:22px;border:1.5px dashed var(--line);border-radius:10px;color:var(--muted);cursor:pointer;text-align:center}
+.pxdrop svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8} .pxdrop small{color:var(--faint)}
+.pxdrop.on,body.pxdrag .pxdrop{border-color:var(--accent);color:var(--accent);background:var(--line2)}
+.pxmeta{display:flex;align-items:center;gap:8px;margin-bottom:6px;flex-wrap:wrap} .pxmeta .st{max-width:none}
+.pxdiff{margin:0;max-height:min(320px,40vh);overflow:auto;border:1px solid var(--line);border-radius:7px;font:11.5px/1.5 "Cascadia Mono",Consolas,monospace;padding:4px 0}
+.pxdiff div{padding:0 10px;white-space:pre} .pxdiff .a{background:var(--ok-bg);color:var(--ok)} .pxdiff .d{background:var(--err-bg);color:var(--err)} .pxdiff .g{color:var(--faint);background:var(--line2)}
+.pxg{border:1px solid var(--line);border-radius:9px;padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.pxg .grid{grid-template-columns:80px 1fr}
+.pxfp-crumb{display:flex;align-items:center;gap:4px;font:12px "Cascadia Mono",Consolas,monospace;color:var(--muted);flex-wrap:wrap}
+.pxfp-crumb a{color:var(--accent);cursor:pointer}
+.pxfp .msel-list{max-height:260px}
+.pxg .pxg-fh{font-size:11.5px;color:var(--faint);white-space:nowrap}
+.pxg .pxg-fh.err{color:var(--err)}
+.pxlh{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:var(--muted);padding:0 2px}
+.pxlist{border:1px solid var(--line);border-radius:8px;max-height:min(300px,38vh);overflow:auto}
+.pxr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid var(--line2);font-size:12.5px;cursor:pointer}
+.pxr:first-child{border-top:0} .pxr:hover{background:var(--line2)} .pxr.on{background:var(--line2);box-shadow:inset 3px 0 0 var(--accent)}
+.pxr .nm{min-width:0} .pxr .nm b{font-weight:600} .pxr .nm small{display:block;color:var(--faint);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pxr .st{max-width:none}
+.pxsteps{display:flex;gap:3px;align-items:center}
+.pxsteps i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:700;font-style:normal;background:var(--line2);color:var(--faint)}
+.pxsteps i.done{background:var(--ok);color:#fff} .pxsteps i.run{background:var(--info);color:#fff} .pxsteps i.error{background:var(--err);color:#fff}
+.pxsteps i .spin{width:8px;height:8px;border-width:2px;color:#fff}
+.pxr .msg{grid-column:2/4;font-size:11.5px;color:var(--muted);margin-top:-2px} .pxr .msg.err{color:var(--err)}
+.pxr .msg a{color:var(--accent);cursor:pointer;margin-left:8px;white-space:nowrap}
+.pxstep{display:flex;align-items:center;gap:10px;padding:7px 2px;border-top:1px solid var(--line2);font-size:12.5px}
+.pxstep .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;flex:none;background:var(--line2);color:var(--faint)}
+.pxstep.done .n{background:var(--ok);color:#fff} .pxstep.run .n{background:var(--info);color:#fff} .pxstep.error .n{background:var(--err);color:#fff}
+.pxstep .t{flex:1;min-width:0} .pxstep .x{color:var(--muted);font-size:11.5px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pxstep.error .x{color:var(--err);white-space:normal} .pxstep a{color:var(--accent);cursor:pointer;font-size:11.5px;white-space:nowrap}
 .pg{border:1px solid var(--line);border-radius:8px;margin-bottom:8px;overflow:hidden}
 .pgh{display:flex;align-items:center;gap:8px;padding:7px 10px;cursor:pointer;font-size:12.5px;background:var(--line2)}
 .pgh .tt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
@@ -419,6 +452,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 <footer class="foot">
   <button id="btnLog" class="icon" title="Nhật ký"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
   <span id="logBadge" class="badge" hidden></span>
+  <button id="btnProxy" class="btn sm" hidden title="Cập nhật file proxy: thả file mới → Gerrit submit → merge testing2"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Proxy</button>
   <button id="btnPipes" class="btn sm" title="Pipeline của các lượt Tạo MR / merge / Chạy pipeline – chạy nền, không khoá app"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Pipeline <span id="pipeBadge" class="cnt" hidden></span></button>
   <button id="btnMr" class="btn sm" title="Xem / copy link kết quả (MR, branch)" hidden><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link <span id="nMr" class="cnt"></span></button>
   <div id="sum" class="sum"></div>
@@ -460,6 +494,24 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
   </div>
 </div>
 
+<div id="proxyDlg" class="modal" hidden>
+  <div class="card pxbox">
+    <div class="pxh"><b>Cập nhật proxy</b><span id="pxFileName" class="hint2" style="margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <label id="pxPick" class="btn sm" title="Chọn file khác"><input id="pxFile" type="file" hidden>Chọn file…</label>
+      <button id="pxX" class="icon" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+    <label id="pxDrop" class="pxdrop" for="pxFile">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
+      <span>Kéo thả file proxy mới vào đây, hoặc bấm để chọn – thả là đẩy luôn</span><small>1 file dùng chung cho mọi repo đang tick bên dưới (repo giống hệt tự bỏ qua) · thả vào bất kỳ đâu trong app cũng được</small></label>
+    <div class="pxlh"><input id="pxAll" type="checkbox" class="chk" title="Chọn / bỏ chọn tất cả"><span>Repo</span><span id="pxCount" class="hint2" style="margin:0 0 0 auto"></span></div>
+    <div id="pxList" class="pxlist"></div>
+    <div id="pxDiffBox" hidden>
+      <div class="pxmeta"><b id="pxName"></b><span id="pxBadges"></span></div>
+      <pre id="pxDiff" class="pxdiff"></pre>
+    </div>
+    <div class="act"><span id="pxNote" class="hint2" style="margin:0 auto 0 0"></span><button id="pxCancel" class="btn">Đóng</button><button id="pxPush" class="btn primary" disabled>Đẩy lên</button></div>
+  </div>
+</div>
+
 <div id="autoDlg" class="modal" hidden>
   <div id="autoBox" class="card auto adlg">
     <div class="adlg-head">
@@ -475,6 +527,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
         <button data-p="rules">Quy tắc tự động</button>
         <button data-p="gitlab">GitLab</button>
         <button data-p="argo">Argo CD</button>
+        <button data-p="proxy">Proxy</button>
         <button data-p="notify">Thông báo</button>
       </nav>
       <div class="apanes">
@@ -551,6 +604,14 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
           <span style="flex:1"></span><button id="argTest" class="btn sm" title="Đăng nhập thử, liệt kê app (xem ở nhật ký), kiểm tra app đã map và quyền đọc log">Kiểm tra</button></div>
       </div>
       <div class="hint2" style="margin:0">Account chỉ cần quyền đọc: <code>applications, get</code> và <code>logs, get</code>. Repo ghi tên ngắn (vd <code>core-pr</code>) hoặc đường dẫn đầy đủ; app ghi tên hoặc dán link app từ trình duyệt. URL kiểm tra port trả về mã &lt; 500 là đã lên.</div>
+    </div>
+
+    <div class="apane" data-p="proxy" hidden>
+      <div class="ph"><h4>Proxy</h4><span>Thả file proxy mới vào app (nút Proxy ở thanh dưới): app sửa file trên branch proxy của Gerrit, +2 &amp; Submit, chờ sync rồi merge sang branch đích GitLab. Không cần git ở máy.</span></div>
+      <div id="pxGroups"></div>
+      <button type="button" id="pxAddGrp" class="btn sm" style="align-self:flex-start">+ Thêm nhóm</button>
+      <div class="hint2" style="margin:0">Không cần chọn file: thả file proxy vào app, app tự tìm file cùng tên trong từng repo để ghi đè (nhiều file cùng tên thì hỏi 1 lần rồi nhớ). Repo GitLab dò theo workspace ở tab GitLab; dùng account Gerrit của tab này để +2 &amp; Submit.</div>
+      <datalist id="pxBrList"></datalist>
     </div>
 
     <div class="apane" data-p="notify" hidden>
@@ -715,6 +776,7 @@ function renderAuto(a) {
   $('#aSrc').value = a.gitlabSource || '{branch}'; $('#aTgt').value = a.gitlabTarget || '';
   $('#aMerge').checked = a.gitlabMerge ?? true; $('#aOk').checked = !!a.notifySuccess; $('#aPipe').checked = a.notifyPipeline ?? true; $('#aResolve').checked = a.autoResolve ?? true; $('#aP1').checked = a.plusOneOnVeto ?? true; $('#aP1Kw').value = a.plusOneKeyword || 'IgnoreQueryFilter'; $('#aXlsx').checked = a.xlsxGuard ?? true; $('#aXlsxRepos').value = a.xlsxRepos || ''; xlSelRender();
   $('#aFix').checked = !!a.conflictFix; $('#aFixBr').value = a.conflictBranch || '{branch}_fix_conflict'; $('#aClaude').value = a.claudePath || ''; $('#aModel').value = a.claudeModel || '';
+  S.pxg = pxgFrom(a.proxyList || [], a.gitlabTarget); pxgRender();
   $('#argOn').checked = !!a.argoWatch; $('#argUrl').value = a.argoUrl || ''; $('#argUser').value = a.argoUser || ''; $('#argSsl').checked = !!a.argoSsl;
   $('#argApps').value = a.argoApps || ''; $('#argWait').value = a.argoWait || 15; $('#argMon').checked = a.argoMonitor ?? true; $('#argPass').value = '';
   $('#argPass').placeholder = a.hasArgo ? 'Đã lưu – để trống để dùng lại, "-" để xoá' : 'mật khẩu hoặc token';
@@ -742,7 +804,7 @@ function autoPayload() {
     gitlabWs: $('#aGl').value, gitlabSource: $('#aSrc').value.trim(), gitlabTarget: $('#aTgt').value.trim(),
     gitlabMerge: $('#aMerge').checked, notifySuccess: $('#aOk').checked, notifyPipeline: $('#aPipe').checked, autoResolve: $('#aResolve').checked, plusOneOnVeto: $('#aP1').checked, plusOneKeyword: $('#aP1Kw').value.trim(), xlsxGuard: $('#aXlsx').checked, xlsxRepos: $('#aXlsxRepos').value,
     conflictFix: $('#aFix').checked, conflictBranch: $('#aFixBr').value.trim(), claudePath: $('#aClaude').value.trim(), claudeModel: $('#aModel').value.trim(),
-    ...zaloPayload(), clearZalo: $('#aZalo').value.trim() === '-', ...argoPayload(),
+    ...zaloPayload(), clearZalo: $('#aZalo').value.trim() === '-', ...argoPayload(), proxyList: pxgFlat(),
   };
 }
 function argoPayload() {
@@ -1196,6 +1258,10 @@ function renderPipes() {
   $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live;
   $('#pipeSum').textContent = live ? `${live} đang chạy · vẫn tạo / merge lượt khác bình thường` : S.rounds.length ? 'Không có pipeline nào đang chạy' : '';
   $('#pipeRun').textContent = 'Chạy pipeline mới' + (chosen().length ? ` (${chosen().length})` : '');
+  // Tab Gerrit: chỉ xem pipeline của tab GitLab liên kết, chạy pipeline mới làm ở tab GitLab
+  const gl = S.kind !== 'gerrit';
+  $('#pipeRef').hidden = $('#pipeRun').hidden = !gl;
+  if (S.pipeVia && !gl) $('#pipeSum').textContent = `Pipeline của tab ${S.pipeVia}` + ($('#pipeSum').textContent ? ' · ' + $('#pipeSum').textContent : '');
   if ($('#pipesp').hidden) return;
   if (!S.rounds.length) { $('#pipeBody').innerHTML = '<div class="pempty">Chưa có lượt nào. Tạo MR / merge, hoặc nhập branch rồi bấm Chạy pipeline mới – pipeline sẽ hiện ở đây.</div>'; return; }
   $('#pipeBody').innerHTML = S.rounds.map((r, ri) => {
@@ -1228,6 +1294,175 @@ function pipeRunNew() {
   $('#mYes').textContent = 'Chạy pipeline';
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; S.pgOpen = {}; send('pipeRun', { ref, ids: list.map(p => p.id) }); };
+}
+/* ---------- Cập nhật proxy: 1 file chung → nhiều repo. Thả file → diff từng repo → mỗi repo: Gerrit change, +2 & submit → sync → merge GitLab → pipeline */
+const PX = { profiles: [], sel: new Set(), cur: {}, file: null, text: '', focus: null, runs: {} };
+const PX_STEPS = ['Tạo change trên Gerrit', '+2 và Submit', 'Chờ code sync sang GitLab', 'Merge sang branch đích', 'Pipeline'];
+/* Nhớ repo đang tick theo tên repo (key đổi khi sửa cấu hình) */
+const pxSave = () => { try { localStorage.setItem('pxSelRepo', JSON.stringify(PX.profiles.filter(x => PX.sel.has(x.key)).map(x => x.project))); } catch {} };
+function pxRestoreSel() {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('pxSelRepo') || 'null'); } catch {}
+  PX.sel = new Set(PX.profiles.filter(x => !saved || saved.includes(x.project)).map(x => x.key));
+  if (!PX.sel.size) PX.profiles.forEach(x => PX.sel.add(x.key));
+}
+const pxProf = k => PX.profiles.find(x => x.key === k);
+const pxRepo = x => x.project.split('/').pop();
+function pxOpen() {
+  if (!PX.profiles.length) return toast('Chưa cấu hình file proxy: ⚡ Auto (tab Gerrit) → Proxy', true);
+  pxRestoreSel();
+  $('#proxyDlg').hidden = false;
+  pxRender();
+}
+/* Có file: tìm file cùng tên trong từng repo đang tick + đọc bản đang có */
+function pxLoad(key, path) { delete PX.cur[key]; send('proxyLoad', { key, name: PX.file, path: path || '' }); }
+function pxLoadAll() { PX.cur = {}; if (PX.file) for (const x of PX.profiles) if (PX.sel.has(x.key)) pxLoad(x.key); }
+/* Diff theo dòng (LCS), chỉ hiện phần đổi kèm 2 dòng ngữ cảnh */
+function pxDiff(a, b) {
+  const A = a.replace(/\r/g, '').split('\n'), B = b.replace(/\r/g, '').split('\n');
+  let s = 0; while (s < A.length && s < B.length && A[s] === B[s]) s++;
+  let ea = A.length, eb = B.length; while (ea > s && eb > s && A[ea - 1] === B[eb - 1]) { ea--; eb--; }
+  const a2 = A.slice(s, ea), b2 = B.slice(s, eb), n = a2.length, m = b2.length, ops = [];
+  if (n * m > 4e6) {
+    // File lớn: không chạy LCS (quá chậm) – so theo tập dòng: dòng chỉ có ở bản cũ = xoá, chỉ có ở bản mới = thêm
+    const cnt = new Map(); for (const l of a2) cnt.set(l, (cnt.get(l) || 0) + 1);
+    const addL = []; for (const l of b2) { const c = cnt.get(l); if (c) cnt.set(l, c - 1); else addL.push(l); }
+    for (const [l, c] of cnt) for (let k = 0; k < c; k++) ops.push(['d', l]);
+    addL.forEach(l => ops.push(['a', l]));
+  }
+  else {
+    const L = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a2[i] === b2[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1]);
+    let i = 0, j = 0;
+    while (i < n || j < m) {
+      if (i < n && j < m && a2[i] === b2[j]) { ops.push([' ', a2[i]]); i++; j++; }
+      else if (j < m && (i >= n || L[i][j + 1] >= L[i + 1][j])) ops.push(['a', b2[j++]]);
+      else ops.push(['d', a2[i++]]);
+    }
+  }
+  const all = A.slice(0, s).map(l => [' ', l]).concat(ops, A.slice(ea).map(l => [' ', l]));
+  const keep = new Set(); all.forEach((o, k) => { if (o[0] !== ' ') for (let d = -2; d <= 2; d++) keep.add(k + d); });
+  let out = [], gap = false, add = 0, del = 0;
+  all.forEach((o, k) => {
+    if (o[0] === 'a') add++; if (o[0] === 'd') del++;
+    if (!keep.has(k)) { if (!gap) out.push('<div class="g">⋯</div>'); gap = true; return; }
+    gap = false;
+    if (out.length === 2000) out.push('<div class="g">… diff dài, chỉ hiện 2.000 dòng đầu (khi đẩy vẫn đẩy nguyên file)</div>');
+    if (out.length > 2000) return;
+    out.push(`<div class="${o[0] === 'a' ? 'a' : o[0] === 'd' ? 'd' : ''}">${o[0] === 'a' ? '+ ' : o[0] === 'd' ? '- ' : '  '}${esc(o[1])}</div>`);
+  });
+  return { html: out.join(''), add, del };
+}
+/* Trạng thái so sánh của 1 repo với file đang thả: {label, cls, same, diff} */
+function pxCmp(key) {
+  const c = PX.cur[key];
+  if (!PX.file) return { cls: 'mute', label: 'Chờ file' };
+  if (!c && !PX.sel.has(key)) return { cls: 'mute', label: 'Chưa tick – bỏ qua' };
+  if (!c) return { cls: 'mute', label: 'Đang tìm file…', spin: 1, title: 'Lần đầu phải tải danh sách file của repo (~10–20 giây), các lần sau nhanh' };
+  if (c.choices) return { cls: 'warn', label: 'Chọn file proxy để ghi đè', bad: 1, choices: c.choices };
+  if (c.dirs) return { cls: 'warn', label: 'File mới – chọn thư mục', bad: 1, dirs: c.dirs };
+  if (c.error) return { cls: 'err', label: 'Lỗi đọc file', title: c.error, bad: 1 };
+  if (!c.d) c.d = pxDiff(c.content || '', PX.text);
+  const same = !c.d.add && !c.d.del;
+  return same ? { cls: 'mute', label: 'Giống hệt – bỏ qua', same: 1 }
+    : { cls: c.exists ? 'info' : 'warn', label: (c.exists ? '' : 'Tạo mới · ') + `+${c.d.add} · −${c.d.del}` };
+}
+function pxStepsHtml(r) {
+  return '<span class="pxsteps">' + PX_STEPS.map((t, i) => {
+    const st = r.steps[i] || {};
+    return `<i class="${st.state || ''}" title="${esc(t + (st.text ? ': ' + st.text : ''))}">${st.state === 'done' ? '✓' : st.state === 'error' ? '!' : st.state === 'run' ? '<i class="spin"></i>' : i + 1}</i>`;
+  }).join('') + '</span>';
+}
+function pxRender() {
+  const rows = PX.profiles.map(x => {
+    const on = PX.sel.has(x.key), r = PX.runs[x.key], c = pxCmp(x.key);
+    let right, msg = '';
+    if (r) {
+      right = pxStepsHtml(r);
+      const last = [...r.steps].reverse().find(Boolean) || {};
+      const i = r.steps.lastIndexOf(last);
+      msg = `<div class="msg${last.state === 'error' ? ' err' : ''}">${esc(last.text || 'Đang chạy…')}` +
+        (last.url ? `<a data-pu="${esc(last.url)}">Mở ↗</a>` : '') +
+        (last.state === 'error' ? `<a data-retry="${esc(x.key)}" data-from="${i}">Thử lại</a>` : '') + '</div>';
+    } else {
+      right = `<span class="st st-${c.cls}" title="${esc(c.title || '')}">${c.spin ? '<i class="spin"></i>' : ''}<span>${esc(c.label)}</span></span>`;
+      if (c.choices) msg = `<div class="msg">Chưa rõ file proxy của repo này – chọn 1 lần, lần sau tự nhớ: <select class="in pxch" data-k="${esc(x.key)}" style="height:26px;max-width:100%"><option value="">— chọn file —</option>` +
+        c.choices.map((f, i) => `<option value="${esc(f)}">${i < (PX.cur[x.key].guessed || 0) ? '★ ' : ''}${esc(f)}</option>`).join('') + '</select></div>';
+      else if (c.dirs) msg = `<div class="msg">Repo chưa có file này – thêm vào thư mục (chọn 1 lần, lần sau tự nhớ): <select class="in pxdir" data-k="${esc(x.key)}" style="height:26px;max-width:100%"><option value="">— chọn thư mục —</option>` +
+        c.dirs.map((d, i) => `<option value="${esc(d)}">${i < (PX.cur[x.key].guessed || 0) ? '★ ' : ''}${esc(d || '(gốc repo)')}/</option>`).join('') + '</select></div>';
+      else if (c.bad) msg = `<div class="msg err">${esc(c.title)}</div>`;
+    }
+    return `<div class="pxr${PX.focus === x.key ? ' on' : ''}" data-k="${esc(x.key)}">` +
+      `<input type="checkbox" class="chk" ${on ? 'checked' : ''} ${r ? 'disabled' : ''}>` +
+      `<span class="nm"><b>${esc(pxRepo(x))}</b> <span class="hint2" style="margin:0">${esc(x.branch)} → ${esc(x.target)}</span>` +
+      `<small title="${esc(x.project + ' · ' + (PX.cur[x.key]?.path || ''))}">${esc(x.project)}${PX.cur[x.key]?.path ? ' · ' + esc(PX.cur[x.key].path) : ''}</small></span>${right}${msg}</div>`;
+  });
+  $('#pxList').innerHTML = rows.join('');
+  const todo = pxTodo(), running = Object.keys(PX.runs).length;
+  $('#pxAll').checked = PX.profiles.every(x => PX.sel.has(x.key)); $('#pxAll').disabled = running > 0;
+  $('#pxCount').textContent = `${PX.sel.size}/${PX.profiles.length} repo`;
+  $('#pxFileName').textContent = PX.file ? '· ' + PX.file : '';
+  $('#pxDrop').hidden = !!PX.file; $('#pxPick').hidden = !PX.file || running > 0;
+  $('#pxPush').hidden = running > 0; $('#pxPush').disabled = !todo.length;
+  $('#pxPush').textContent = 'Đẩy lên' + (todo.length ? ` (${todo.length})` : '');
+  $('#pxCancel').textContent = running ? 'Đóng' : PX.file ? 'Huỷ' : 'Đóng';
+  let note = '';
+  if (running) note = 'Chạy nền – đóng cửa sổ vẫn chạy tiếp, xem Nhật ký / panel Pipeline.';
+  else if (PX.file) {
+    if (/\.json$/i.test(PX.file)) { try { JSON.parse(PX.text); } catch (e) { note = 'File JSON lỗi cú pháp: ' + e.message; } }
+    const skip = [...PX.sel].filter(k => pxCmp(k).same).length;
+    if (!note && skip) note = `${skip} repo giống hệt sẽ bỏ qua.`;
+  }
+  $('#pxNote').textContent = note;
+  pxRenderDiff();
+}
+/* Repo sẽ đẩy: đang tick, đọc được, có khác biệt */
+function pxTodo() {
+  if (!PX.file) return [];
+  return PX.profiles.filter(x => PX.sel.has(x.key) && !PX.runs[x.key]).filter(x => { const c = pxCmp(x.key); return !c.same && !c.bad && !c.spin; }); // repo đang / đã đẩy thì thôi
+}
+function pxRenderDiff() {
+  const k = PX.focus, x = pxProf(k), c = PX.cur[k];
+  if (!PX.file || !x || !c || c.error || PX.runs[k]) { $('#pxDiffBox').hidden = true; return; }
+  const d = c.d || (c.d = pxDiff(c.content || '', PX.text));
+  $('#pxName').textContent = `${pxRepo(x)} · ${x.path}`;
+  $('#pxBadges').innerHTML = `<span class="st st-mute"><span>${!d.add && !d.del ? 'Giống hệt' : `+${d.add} dòng · −${d.del} dòng`}</span></span>`;
+  $('#pxDiff').innerHTML = !d.add && !d.del ? '<div class="g">Không có thay đổi.</div>' : d.html;
+  $('#pxDiffBox').hidden = false;
+}
+function pxRead(file) {
+  if (!file) return;
+  if (file.size > 50 * 1024 * 1024) return toast('File quá lớn (> 50 MB)', true);
+  const r = new FileReader();
+  r.onload = () => {
+    PX.file = file.name; PX.text = String(r.result); PX.runs = {};
+    PX.focus = null; PX.auto = true;
+    pxLoadAll(); pxRender();
+  };
+  r.readAsText(file);
+}
+function pxPushOne(key, from = 0) {
+  const r = PX.runs[key] || (PX.runs[key] = { run: 0, steps: [], change: null });
+  for (let i = from; i < PX_STEPS.length; i++) r.steps[i] = undefined;
+  r.steps[from] = { state: 'run', text: 'Đang bắt đầu…' };
+  send('proxyPush', { key, content: PX.text, path: PX.cur[key]?.path || '', from, change: r.change });
+}
+function pxPushAll() {
+  const list = pxTodo(); if (!list.length) return;
+  PX.focus = null; list.forEach(x => pxPushOne(x.key)); pxRender();
+}
+/* Đẩy luôn sau khi thả file, chờ đọc xong file hiện có của mọi repo đang tick (để bỏ qua repo giống hệt) */
+function pxAuto() {
+  if (!PX.auto || !PX.file) return;
+  const sel = PX.profiles.filter(x => PX.sel.has(x.key));
+  if (sel.some(x => !PX.cur[x.key])) return; // còn repo đang đọc
+  PX.auto = false;
+  if (/\.json$/i.test(PX.file)) { try { JSON.parse(PX.text); } catch (e) { return toast('File JSON lỗi cú pháp – chưa đẩy. Sửa file rồi thả lại.', true); } }
+  const list = pxTodo();
+  const ask = sel.filter(x => PX.cur[x.key]?.choices || PX.cur[x.key]?.dirs).length;
+  if (!list.length) return toast(!sel.length ? 'Chưa tick repo nào' : ask ? `Chọn thư mục / file cho ${ask} repo trong cửa sổ Proxy` : 'File giống hệt bản đang có ở mọi repo đang tick – không có gì để đẩy', true);
+  if (ask) toast(`${ask} repo cần chọn thư mục / file – các repo còn lại đẩy luôn`);
+  pxPushAll();
+  toast(`Đang đẩy proxy lên ${list.length} repo`);
 }
 function setBusy(b) {
   S.busy = b;
@@ -1315,9 +1550,35 @@ const H = {
     if (b.classList.contains('spinning')) toast(`Đã tải ${S.remote.length} branch từ ${S.remoteTotal} project`);
     b.classList.remove('spinning');
   },
+  proxyProfiles(d) {
+    PX.profiles = d.items || []; $('#btnProxy').hidden = !PX.profiles.length;
+    if (!$('#proxyDlg').hidden) { pxRestoreSel(); pxLoadAll(); pxRender(); }
+  },
+  proxyFiles(d) {
+    for (const [k, v] of Object.entries(S.pxFiles))
+      if (v.loading && k.startsWith(d.project + '|')) S.pxFiles[k] = d.error ? { error: d.error, files: [] } : { files: d.files || [], ref: d.ref };
+    S.pxg.forEach((_, i) => pxgHint(i));
+  },
+  proxyCurrent(d) {
+    if (d.name !== PX.file) return; // tin của file thả trước đó
+    PX.cur[d.key] = d.error ? { error: d.error } : d.choices ? { choices: d.choices, guessed: d.guessed } : d.dirs ? { dirs: d.dirs, guessed: d.guessed } : { path: d.path, exists: d.exists, content: d.content || '' };
+    if (!$('#proxyDlg').hidden) pxRender();
+    pxAuto();
+  },
+  proxyStep(d) {
+    const r = PX.runs[d.key] || (PX.runs[d.key] = { run: 0, steps: [], change: null });
+    if (d.run < r.run) return;               // tin của lần chạy cũ
+    if (d.run > r.run) r.run = d.run;
+    r.steps[d.step] = { state: d.state, text: d.text, url: d.url };
+    if (d.change) r.change = d.change;
+    const x = pxProf(d.key), name = x ? pxRepo(x) : '';
+    if (d.state === 'error') toast(`Proxy ${name}: ${PX_STEPS[d.step]} lỗi`, true);
+    else if (d.step === PX_STEPS.length - 1 && d.state === 'done') toast(`Proxy ${name}: xong – pipeline xem ở panel Pipeline`);
+    if (!$('#proxyDlg').hidden) pxRender();
+  },
   pipeRounds(d) {
     if (d.wsId !== S.wsActive) return;
-    S.rounds = d.rounds || [];
+    S.rounds = d.rounds || []; S.pipeVia = d.via || '';
     S.pipe = {}; S.pipeItems = {};
     for (const r of S.rounds) for (const it of r.items) { S.pipeItems[r.id + ':' + it.id] = it; if (!S.pipe[it.id]) S.pipe[it.id] = it; } // dòng project: pipeline của lượt mới nhất
     renderPipes();
@@ -1411,6 +1672,165 @@ $('#upd').onclick = () => {
 $('#aGl').onchange = autoGlState;
 $('#aTgt').oninput = autoGlState;
 // Combo chọn nhiều repo cho phần quét file Excel (giá trị lưu ở #aXlsxRepos, dấu phẩy; trống = mọi repo)
+/* ---------- Tab Proxy: nhóm = repo (chọn nhiều) + branch proxy + file + branch đích; lưu thành từng dòng repo */
+S.pxg = []; S.pxFiles = {};
+function pxgFrom(list, defTarget) {
+  const m = new Map();
+  for (const x of list) {
+    const k = `${x.branch}|${x.target}`;
+    if (!m.has(k)) m.set(k, { repos: [], paths: {}, branch: x.branch, target: x.target });
+    m.get(k).repos.push(x.project); m.get(k).paths[x.project] = x.path || '';
+  }
+  const g = [...m.values()];
+  return g.length ? g : [{ repos: [], paths: {}, branch: '', target: defTarget || 'testing2' }];
+}
+function pxgFlat() {
+  return S.pxg.filter(g => g.repos.length || g.branch)
+    .flatMap(g => (g.repos.length ? g.repos : ['']).map(project => ({ project, branch: g.branch.trim(), path: g.paths?.[project] || '', target: g.target.trim() })));
+}
+const TRASH = '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>';
+function pxgRepoText(g) { return g.repos.length ? `${g.repos.length} repo: ` + g.repos.map(r => r.split('/').pop()).join(', ') : 'Chọn repo…'; }
+function pxgFilesKey(g) { return g.repos[0] ? `${g.repos[0]}|${g.branch.trim()}|${g.target.trim()}` : ''; }
+function pxgFileHint(g) {
+  const f = S.pxFiles[pxgFilesKey(g)];
+  if (!g.repos.length) return ['', 'chọn repo trước'];
+  if (!f) return ['', 'bấm ô File để tải danh sách'];
+  if (f.loading) return ['', 'đang tải file…'];
+  if (f.error) return ['err', f.error];
+  return ['', `${f.files.length} file · ${f.ref}`];
+}
+function pxgRender() {
+  const brs = [...new Set([...(S.history || []), ...(S.remote || []).map(b => b.name)])].slice(0, 400);
+  $('#pxBrList').innerHTML = brs.map(b => `<option value="${esc(b)}">`).join('');
+  $('#pxGroups').innerHTML = S.pxg.map((g, i) => {
+    return `<div class="pxg" data-g="${i}"><div class="grid">
+      <label>Repo</label><div class="cell"><div class="msel pxsel"><button type="button" class="in msel-btn pxsel-btn" title="${esc(g.repos.join('\n'))}">${esc(pxgRepoText(g))}</button>
+        <div class="msel-pop card pxsel-pop" hidden><input class="in pxsel-q" placeholder="Lọc repo…" spellcheck="false">
+          <div class="msel-acts"><button type="button" class="link pxsel-all">Chọn hết (đang lọc)</button><button type="button" class="link pxsel-none">Bỏ chọn</button></div>
+          <div class="msel-list pxsel-list"></div></div></div>
+        ${S.pxg.length > 1 ? `<button type="button" class="icon pxg-del" title="Xoá nhóm này">${TRASH}</button>` : ''}</div>
+      <label>Branch</label><div class="cell"><input class="in br pxg-br" list="pxBrList" placeholder="branch proxy, vd feature/update_proxy" spellcheck="false" value="${esc(g.branch)}" title="Branch proxy trên Gerrit (sửa file + submit vào đây)">
+        <span class="arrow"><svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
+        <input class="in br pxg-tg" list="pxBrList" placeholder="testing2" spellcheck="false" value="${esc(g.target)}" title="Branch đích bên GitLab (merge branch proxy vào đây)" style="flex:0 1 150px"></div>
+    </div></div>`;
+  }).join('');
+}
+function pxgRepoList(gi) {
+  const g = S.pxg[gi], box = document.querySelector(`.pxg[data-g="${gi}"]`); if (!g || !box) return;
+  const q = box.querySelector('.pxsel-q').value.trim().toLowerCase();
+  const all = [...new Set([...(S.projects || []).map(p => p.path), ...g.repos])];
+  const list = all.filter(x => !q || x.toLowerCase().includes(q)).sort((a, b) => g.repos.includes(b) - g.repos.includes(a) || a.localeCompare(b));
+  box.querySelector('.pxsel-list').innerHTML = list.length ? list.map(x => {
+    const i = x.lastIndexOf('/');
+    return `<label><input type="checkbox" class="chk" data-p="${esc(x)}"${g.repos.includes(x) ? ' checked' : ''}><span><span class="ns">${esc(x.slice(0, i + 1))}</span>${esc(x.slice(i + 1))}</span></label>`;
+  }).join('') : '<div class="none">Không có repo khớp</div>';
+  box.querySelector('.pxsel-btn').textContent = pxgRepoText(g);
+}
+function pxgLoadFiles(gi, force) {
+  const g = S.pxg[gi], k = pxgFilesKey(g); if (!k) return;
+  if (S.pxFiles[k] && !force && !S.pxFiles[k].error) return;
+  S.pxFiles[k] = { loading: true, files: [] };
+  send('proxyFiles', { project: g.repos[0], branch: g.branch.trim(), target: g.target.trim() });
+  pxgHint(gi);
+}
+function pxgHint(gi) {
+  const g = S.pxg[gi], box = document.querySelector(`.pxg[data-g="${gi}"]`); if (!g || !box || !box.querySelector('.pxg-fh')) return;
+  const [hc, ht] = pxgFileHint(g), el = box.querySelector('.pxg-fh');
+  el.className = 'pxg-fh ' + hc; el.title = ht; el.textContent = ht.length > 40 ? ht.slice(0, 40) + '…' : ht;
+  if (!box.querySelector('.pxfp-pop').hidden) pxfpList(gi);
+}
+/* Bộ chọn file: duyệt theo thư mục, hoặc tìm trong cả repo */
+const FOLDER = '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex:none;color:var(--warn)"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>';
+const FILE = '<svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;flex:none;color:var(--faint)"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></svg>';
+function pxfpList(gi) {
+  const g = S.pxg[gi], box = document.querySelector(`.pxg[data-g="${gi}"]`); if (!g || !box) return;
+  const f = S.pxFiles[pxgFilesKey(g)], list = box.querySelector('.pxfp-list'), crumb = box.querySelector('.pxfp-crumb');
+  if (!g.repos.length) { crumb.innerHTML = ''; list.innerHTML = '<div class="none">Chọn repo trước.</div>'; return; }
+  if (!f || f.loading) { crumb.innerHTML = ''; list.innerHTML = '<div class="none"><i class="spin" style="display:inline-block;margin-right:6px"></i>Đang tải danh sách file của repo…</div>'; return; }
+  if (f.error) { crumb.innerHTML = ''; list.innerHTML = `<div class="none" style="color:var(--err)">${esc(f.error)}</div>`; return; }
+  const q = box.querySelector('.pxfp-q').value.trim().toLowerCase();
+  if (q) {
+    const hit = f.files.filter(x => x.toLowerCase().includes(q));
+    crumb.innerHTML = `<span class="hint2" style="margin:0">${hit.length} file khớp</span>`;
+    list.innerHTML = hit.slice(0, 300).map(x => `<label data-file="${esc(x)}">${FILE}<span>${esc(x)}</span></label>`).join('') || '<div class="none">Không có file khớp</div>';
+    return;
+  }
+  const dir = g.dir || '', pre = dir ? dir + '/' : '';
+  const parts = dir ? dir.split('/') : [];
+  crumb.innerHTML = `<a data-dir="">${esc(g.repos[0].split('/').pop())}</a>` +
+    parts.map((p, i) => ` / <a data-dir="${esc(parts.slice(0, i + 1).join('/'))}">${esc(p)}</a>`).join('') +
+    `<span class="hint2" style="margin:0 0 0 auto">${esc(f.ref || '')}</span>`;
+  const dirs = new Set(), files = [];
+  for (const x of f.files) {
+    if (!x.startsWith(pre)) continue;
+    const rest = x.slice(pre.length), k = rest.indexOf('/');
+    if (k >= 0) dirs.add(rest.slice(0, k)); else files.push(rest);
+  }
+  list.innerHTML = (dir ? `<label data-dir="${esc(parts.slice(0, -1).join('/'))}">${FOLDER}<span>..</span></label>` : '') +
+    [...dirs].sort((a, b) => a.localeCompare(b)).map(d => `<label data-dir="${esc(pre + d)}">${FOLDER}<span>${esc(d)}/</span></label>`).join('') +
+    files.sort((a, b) => a.localeCompare(b)).map(x => `<label data-file="${esc(pre + x)}"${pre + x === g.path ? ' style="background:var(--line2)"' : ''}>${FILE}<span>${esc(x)}</span></label>`).join('') ||
+    '<div class="none">Thư mục trống</div>';
+}
+$('#pxAddGrp').onclick = () => { S.pxg.push({ repos: [], paths: {}, branch: '', target: S.auto?.gitlabTarget || 'testing2' }); pxgRender(); };
+$('#pxGroups').addEventListener('click', e => {
+  const box = e.target.closest('.pxg'); if (!box) return;
+  if (e.target.closest('.pxfp-pop,.pxsel-pop')) e.stopPropagation(); // danh sách vẽ lại: đừng để click "ra ngoài" đóng popup
+  const gi = +box.dataset.g, g = S.pxg[gi];
+  if (e.target.closest('.pxg-del')) { S.pxg.splice(gi, 1); return pxgRender(); }
+  if (e.target.closest('.pxfp-btn')) {
+    e.stopPropagation();
+    const pop = box.querySelector('.pxfp-pop'), open = pop.hidden;
+    document.querySelectorAll('.pxsel-pop,.pxfp-pop').forEach(x => x.hidden = true);
+    pop.hidden = !open;
+    if (open) {
+      g.dir = g.path.includes('/') ? g.path.slice(0, g.path.lastIndexOf('/')) : '';
+      box.querySelector('.pxfp-q').value = '';
+      pxgLoadFiles(gi); pxfpList(gi); box.querySelector('.pxfp-q').focus();
+    }
+    return;
+  }
+  const dEl = e.target.closest('[data-dir]');
+  if (dEl && box.contains(dEl) && e.target.closest('.pxfp-pop')) { e.preventDefault(); g.dir = dEl.dataset.dir; box.querySelector('.pxfp-q').value = ''; return pxfpList(gi); }
+  const fEl = e.target.closest('[data-file]');
+  if (fEl && e.target.closest('.pxfp-pop')) {
+    e.preventDefault();
+    g.path = fEl.dataset.file;
+    box.querySelector('.pxfp-pop').hidden = true;
+    const b = box.querySelector('.pxfp-btn'); b.textContent = g.path; b.title = g.path;
+    return;
+  }
+  if (e.target.closest('.pxsel-btn')) {
+    e.stopPropagation();
+    const pop = box.querySelector('.pxsel-pop'), open = pop.hidden;
+    document.querySelectorAll('.pxsel-pop,.pxfp-pop').forEach(x => x.hidden = true);
+    pop.hidden = !open;
+    if (open) { box.querySelector('.pxsel-q').value = ''; pxgRepoList(gi); box.querySelector('.pxsel-q').focus(); }
+    return;
+  }
+  if (e.target.closest('.pxsel-all')) { const q = box.querySelector('.pxsel-q').value.trim().toLowerCase(); g.repos = [...new Set([...g.repos, ...(S.projects || []).map(p => p.path).filter(x => !q || x.toLowerCase().includes(q))])]; pxgRepoList(gi); pxgHint(gi); }
+  if (e.target.closest('.pxsel-none')) { g.repos = []; pxgRepoList(gi); pxgHint(gi); }
+});
+$('#pxGroups').addEventListener('change', e => {
+  const box = e.target.closest('.pxg'); if (!box) return;
+  const gi = +box.dataset.g, g = S.pxg[gi];
+  if (e.target.matches('.pxsel-list input')) {
+    const x = e.target.dataset.p;
+    g.repos = e.target.checked ? [...g.repos, x] : g.repos.filter(r => r !== x);
+    pxgRepoList(gi); pxgHint(gi);
+  }
+});
+$('#pxGroups').addEventListener('input', e => {
+  const box = e.target.closest('.pxg'); if (!box) return;
+  const gi = +box.dataset.g, g = S.pxg[gi];
+  if (e.target.matches('.pxsel-q')) return pxgRepoList(gi);
+  if (e.target.matches('.pxfp-q')) return pxfpList(gi);
+  if (e.target.matches('.pxg-br')) { g.branch = e.target.value; pxgHint(gi); }
+  if (e.target.matches('.pxg-tg')) { g.target = e.target.value; pxgHint(gi); }
+});
+document.addEventListener('click', e => {
+  if (!e.target.closest('.pxsel')) document.querySelectorAll('.pxsel-pop').forEach(x => x.hidden = true);
+  if (!e.target.closest('.pxfp')) document.querySelectorAll('.pxfp-pop').forEach(x => x.hidden = true);
+});
 function xlSelGet() { return $('#aXlsxRepos').value.split(',').map(x => x.trim()).filter(Boolean); }
 function xlSelHas(path, sel) { const l = path.toLowerCase(); return sel.some(r => { r = r.toLowerCase().replace(/^\/+|\/+$/g, ''); return l === r || l.endsWith('/' + r); }); }
 function xlSelRender() {
@@ -1620,6 +2040,42 @@ $('#btnLog').onclick = () => {
   if (showPanel('#logp')) { S.errs = 0; $('#logBadge').hidden = true; $('#log').scrollTop = $('#log').scrollHeight; }
 };
 $('#logClose').onclick = () => { $('#logp').hidden = true; $('#btnLog').classList.remove('on'); };
+$('#btnProxy').onclick = pxOpen;
+$('#pxX').onclick = $('#pxCancel').onclick = () => {
+  $('#proxyDlg').hidden = true;
+  if (!Object.keys(PX.runs).length) { PX.file = null; PX.text = ''; } // chưa đẩy: bỏ file đã thả
+};
+$('#pxFile').onchange = e => { pxRead(e.target.files[0]); e.target.value = ''; };
+$('#pxPush').onclick = pxPushAll;
+$('#pxAll').onchange = e => { PX.profiles.forEach(x => e.target.checked ? PX.sel.add(x.key) : PX.sel.delete(x.key)); pxSave(); if (e.target.checked && PX.file) PX.profiles.forEach(x => { if (!PX.cur[x.key]) pxLoad(x.key); }); pxRender(); };
+$('#pxList').addEventListener('change', e => {
+  const sel = e.target.closest('select.pxch,select.pxdir'); if (!sel) return;
+  if (sel.matches('.pxch') && !sel.value) return;
+  if (sel.matches('.pxdir') && sel.selectedIndex === 0) return;
+  PX.auto = true; pxLoad(sel.dataset.k, sel.matches('.pxdir') ? (sel.value ? sel.value + '/' : '') + PX.file : sel.value); pxRender();
+});
+$('#pxList').addEventListener('click', e => {
+  const u = e.target.closest('[data-pu]')?.dataset.pu; if (u) { e.stopPropagation(); return send('open', { url: u }); }
+  const rt = e.target.closest('[data-retry]'); if (rt) { e.stopPropagation(); pxPushOne(rt.dataset.retry, +rt.dataset.from); return pxRender(); }
+  const row = e.target.closest('.pxr'); if (!row) return;
+  const k = row.dataset.k;
+  if (e.target.matches('select')) return;
+  if (e.target.matches('input.chk')) { e.target.checked ? PX.sel.add(k) : PX.sel.delete(k); pxSave(); if (e.target.checked && PX.file && !PX.cur[k]) pxLoad(k); }
+  else PX.focus = PX.focus === k ? null : k;   // bấm dòng: xem diff repo này
+  pxRender();
+});
+/* Kéo thả file vào bất kỳ đâu trong app: mở cửa sổ proxy */
+let pxDragN = 0;
+document.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files') && PX.profiles.length) { pxDragN++; document.body.classList.add('pxdrag'); } });
+document.addEventListener('dragleave', () => { if (--pxDragN <= 0) { pxDragN = 0; document.body.classList.remove('pxdrag'); } });
+document.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => {
+  if (!e.dataTransfer?.files?.length) return;
+  e.preventDefault(); pxDragN = 0; document.body.classList.remove('pxdrag');
+  if (!PX.profiles.length) return toast('Chưa cấu hình file proxy: ⚡ Auto (tab Gerrit) → Proxy', true);
+  if ($('#proxyDlg').hidden) pxOpen();
+  pxRead(e.dataTransfer.files[0]);
+});
 $('#btnPipes').onclick = () => {
   if (!showPanel('#pipesp')) return;
   $('#pipeList').innerHTML = (AC_ALL || []).slice(0, 300).map(b => `<option value="${esc(b.name)}">`).join('');

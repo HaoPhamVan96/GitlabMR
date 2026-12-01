@@ -69,7 +69,7 @@ public sealed class GerritClient : IBranchApi
         _baseUrl = baseUrl.TrimEnd('/');
         var handler = new HttpClientHandler();
         if (ignoreSsl) handler.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator;
-        _http = new HttpClient(handler) { BaseAddress = new Uri(_baseUrl + "/a/"), Timeout = TimeSpan.FromSeconds(60) };
+        _http = new HttpClient(handler) { BaseAddress = new Uri(_baseUrl + "/a/"), Timeout = TimeSpan.FromSeconds(180) }; // file proxy lớn: ghi file qua REST cần lâu hơn
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{httpPassword}")));
         _http.DefaultRequestHeaders.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
@@ -408,6 +408,48 @@ public sealed class GerritClient : IBranchApi
 
     public Task<List<ChangeMessage>> GetMessagesAsync(string project, long number, CancellationToken ct) =>
         SendAsync<List<ChangeMessage>>(HttpMethod.Get, $"changes/{ChangeId(project, number)}/messages", null, ct, ChangeHint);
+
+    // ---------------------------------------------------------------- sửa 1 file qua REST (không cần git ở máy)
+    /// <summary>Nội dung file ở đầu branch; null nếu chưa có file.</summary>
+    public async Task<byte[]?> GetBranchFileAsync(string project, string branch, string path, CancellationToken ct)
+    {
+        using var req = new HttpRequestMessage(HttpMethod.Get, $"projects/{Esc(project)}/branches/{Esc(branch)}/files/{Esc(path)}/content");
+        req.Headers.Accept.Clear();
+        req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("text/plain"));
+        using var res = await _http.SendAsync(req, ct);
+        var text = (await res.Content.ReadAsStringAsync(ct)).Trim();
+        if (res.StatusCode == HttpStatusCode.NotFound) return null;
+        if (!res.IsSuccessStatusCode) throw new GitLabException($"Không đọc được {path} trên {branch}: HTTP {(int)res.StatusCode} {Short(text)}", res.StatusCode);
+        if (text.StartsWith(")]}'")) text = text[4..].Trim();
+        if (text.StartsWith('"')) text = JsonSerializer.Deserialize<string>(text) ?? "";
+        return Convert.FromBase64String(text);
+    }
+
+    /// <summary>Tạo change rỗng trên đầu branch.</summary>
+    public Task<ChangeInfo> CreateChangeAsync(string project, string branch, string subject, CancellationToken ct) =>
+        SendAsync<ChangeInfo>(HttpMethod.Post, "changes/", new Dictionary<string, object> { ["project"] = project, ["branch"] = branch, ["subject"] = subject }, ct,
+            code => code == HttpStatusCode.Forbidden ? "Không có quyền tạo change trên branch này." : code == HttpStatusCode.NotFound ? "Không có project / branch này trên Gerrit." : null);
+
+    /// <summary>Ghi đè 1 file trong change edit rồi publish thành patchset mới.</summary>
+    public async Task EditAndPublishAsync(string project, long number, string path, byte[] content, CancellationToken ct)
+    {
+        var id = ChangeId(project, number);
+        using (var put = new HttpRequestMessage(HttpMethod.Put, $"changes/{id}/edit/{Esc(path)}") { Content = new ByteArrayContent(content) })
+        {
+            put.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            using var res = await _http.SendAsync(put, ct);
+            if (!res.IsSuccessStatusCode) throw new GitLabException($"Không ghi được file vào change: HTTP {(int)res.StatusCode} {Short(await res.Content.ReadAsStringAsync(ct))}", res.StatusCode);
+        }
+        using var pub = new HttpRequestMessage(HttpMethod.Post, $"changes/{id}/edit:publish") { Content = JsonContent.Create(new { notify = "NONE" }) };
+        using var res2 = await _http.SendAsync(pub, ct);
+        if (!res2.IsSuccessStatusCode) throw new GitLabException($"Không publish được change: HTTP {(int)res2.StatusCode} {Short(await res2.Content.ReadAsStringAsync(ct))}", res2.StatusCode);
+    }
+
+    private static string Short(string s)
+    {
+        s = s.Trim();
+        return s.Length > 200 ? s[..200] + "…" : s;
+    }
 
     public Task<ChangeInfo> SubmitAsync(string project, long number, CancellationToken ct) =>
         SendAsync<ChangeInfo>(HttpMethod.Post, $"changes/{ChangeId(project, number)}/submit", new Dictionary<string, object>(), ct, ChangeHint);

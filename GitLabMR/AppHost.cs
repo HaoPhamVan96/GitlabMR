@@ -160,6 +160,7 @@ public sealed partial class AppHost
                     await SwitchAsync(_ws.Id);
                     StartAllAuto();
                     StartPipeLoop();
+                    SendProxyProfiles();
                     break;
                 case "autoSave":
                     SaveAuto(m);
@@ -175,6 +176,15 @@ public sealed partial class AppHost
                     break;
                 case "autoTestArgo":
                     await AutoTestArgoAsync(m);
+                    break;
+                case "proxyLoad":
+                    await ProxyLoadAsync(m);
+                    break;
+                case "proxyFiles":
+                    await ProxyFilesAsync(m);
+                    break;
+                case "proxyPush":
+                    ProxyPush(m);
                     break;
                 case "pipeRun":
                     PipeRun(m);
@@ -372,7 +382,7 @@ public sealed partial class AppHost
             username = _ws.Username,
             auto = AutoView(_ws),
         });
-        if (_ws.Kind == "gitlab") SendPipes(_ws.Id);
+        if (PipeWsOf(_ws) is { } pipeWs) SendPipes(pipeWs);
 
         var st = St;
         if (!st.IsConnected) TryLoadCache(_ws, st);  // mở app / tab lần đầu trong phiên: lấy từ cache

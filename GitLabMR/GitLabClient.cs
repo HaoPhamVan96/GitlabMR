@@ -353,6 +353,26 @@ public sealed class GitLabClient : IBranchApi
         return jobs;
     }
 
+    public sealed class GlTreeItem
+    {
+        public string Path { get; set; } = "";
+        public string Type { get; set; } = "";   // blob / tree
+    }
+
+    /// <summary>Mọi file trong repo ở 1 branch (tối đa ~5000 file).</summary>
+    public async Task<List<string>> GetFilesAsync(long projectId, string refName, CancellationToken ct)
+    {
+        var all = new List<string>();
+        for (var page = 1; page <= 50; page++)
+        {
+            var items = await SendAsync<List<GlTreeItem>>(HttpMethod.Get,
+                $"projects/{projectId}/repository/tree?recursive=true&per_page=100&page={page}&ref={Esc(refName)}", null, ct);
+            all.AddRange(items.Where(i => i.Type == "blob").Select(i => i.Path));
+            if (items.Count < 100) break;
+        }
+        return all;
+    }
+
     /// <summary>Pipeline mới nhất trên branch (mới nhất trước).</summary>
     public Task<List<GlPipeline>> GetPipelinesByRefAsync(long projectId, string refName, CancellationToken ct) =>
         SendAsync<List<GlPipeline>>(HttpMethod.Get,

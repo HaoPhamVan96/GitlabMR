@@ -100,7 +100,15 @@ public sealed partial class AppHost
                 }).ToList(),
             }).ToList();
         Send(new { type = "pipeRounds", wsId, rounds });
+        // Tab Gerrit có Auto merge sang tab GitLab này: panel Pipeline ở tab Gerrit cũng hiện các lượt này
+        foreach (var g in _cfg.Workspaces.Where(w => w.Kind == "gerrit" && w.Auto?.GitLabWs == wsId))
+            Send(new { type = "pipeRounds", wsId = g.Id, rounds, via = _cfg.Workspaces.FirstOrDefault(w => w.Id == wsId)?.Name });
     }
+
+    /// <summary>Tab GitLab mà panel Pipeline của tab này hiển thị (tab Gerrit: tab GitLab đã chọn trong Auto).</summary>
+    private string? PipeWsOf(Workspace ws) =>
+        ws.Kind == "gitlab" ? ws.Id
+        : ws.Auto?.GitLabWs is { Length: > 0 } g && _cfg.Workspaces.Any(w => w.Id == g && w.Kind == "gitlab") ? g : null;
 
     private void AddRound(Workspace ws, PipeRound round)
     {
@@ -242,9 +250,10 @@ public sealed partial class AppHost
 
     private void PipeClear()
     {
-        lock (_rounds) RoundsOf(_ws.Id).RemoveAll(r => r.Items.All(i => i.Final));
-        SavePipes(_ws.Id);
-        SendPipes(_ws.Id);
+        if (PipeWsOf(_ws) is not { } id) return;
+        lock (_rounds) RoundsOf(id).RemoveAll(r => r.Items.All(i => i.Final));
+        SavePipes(id);
+        SendPipes(id);
     }
 
     // ---------------------------------------------------------------- vòng lặp nền
