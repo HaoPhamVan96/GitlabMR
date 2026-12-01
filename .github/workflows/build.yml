@@ -1,10 +1,9 @@
 name: build
 
+# Chỉ build khi push tag v* (ra bản mới) – push main không build (đỡ chạy 2 lượt trùng); cần build tay: Actions → Run workflow
 on:
   push:
-    branches: [main]
     tags: ['v*']
-  pull_request:
   workflow_dispatch:
 
 permissions:
