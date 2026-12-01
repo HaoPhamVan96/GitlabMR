@@ -501,7 +501,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
       <button id="pxX" class="icon" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
     <label id="pxDrop" class="pxdrop" for="pxFile">
       <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>
-      <span>Kéo thả file proxy mới vào đây, hoặc bấm để chọn – thả là đẩy luôn</span><small>1 file dùng chung cho mọi repo đang tick bên dưới (repo giống hệt tự bỏ qua) · thả vào bất kỳ đâu trong app cũng được</small></label>
+      <span>Kéo thả file proxy mới vào đây, hoặc bấm để chọn</span><small>1 file dùng chung cho mọi repo đang tick bên dưới · xem diff từng repo rồi bấm Đẩy lên · thả vào bất kỳ đâu trong app cũng được</small></label>
     <div class="pxlh"><input id="pxAll" type="checkbox" class="chk" title="Chọn / bỏ chọn tất cả"><span>Repo</span><span id="pxCount" class="hint2" style="margin:0 0 0 auto"></span></div>
     <div id="pxList" class="pxlist"></div>
     <div id="pxDiffBox" hidden>
@@ -1402,13 +1402,13 @@ function pxRender() {
   $('#pxCount').textContent = `${PX.sel.size}/${PX.profiles.length} repo`;
   $('#pxFileName').textContent = PX.file ? '· ' + PX.file : '';
   $('#pxDrop').hidden = !!PX.file; $('#pxPick').hidden = !PX.file || running > 0;
-  $('#pxPush').hidden = running > 0; $('#pxPush').disabled = !todo.length;
+  $('#pxPush').hidden = running > 0; $('#pxPush').disabled = !todo.length || !!PX.jsonErr;
   $('#pxPush').textContent = 'Đẩy lên' + (todo.length ? ` (${todo.length})` : '');
   $('#pxCancel').textContent = running ? 'Đóng' : PX.file ? 'Huỷ' : 'Đóng';
   let note = '';
   if (running) note = 'Chạy nền – đóng cửa sổ vẫn chạy tiếp, xem Nhật ký / panel Pipeline.';
   else if (PX.file) {
-    if (/\.json$/i.test(PX.file)) { try { JSON.parse(PX.text); } catch (e) { note = 'File JSON lỗi cú pháp: ' + e.message; } }
+    if (PX.jsonErr) note = 'File JSON lỗi cú pháp – không đẩy được: ' + PX.jsonErr;
     const skip = [...PX.sel].filter(k => pxCmp(k).same).length;
     if (!note && skip) note = `${skip} repo giống hệt sẽ bỏ qua.`;
   }
@@ -1424,7 +1424,7 @@ function pxRenderDiff() {
   const k = PX.focus, x = pxProf(k), c = PX.cur[k];
   if (!PX.file || !x || !c || c.error || PX.runs[k]) { $('#pxDiffBox').hidden = true; return; }
   const d = c.d || (c.d = pxDiff(c.content || '', PX.text));
-  $('#pxName').textContent = `${pxRepo(x)} · ${x.path}`;
+  $('#pxName').textContent = `${pxRepo(x)} · ${c.path || ''}`;
   $('#pxBadges').innerHTML = `<span class="st st-mute"><span>${!d.add && !d.del ? 'Giống hệt' : `+${d.add} dòng · −${d.del} dòng`}</span></span>`;
   $('#pxDiff').innerHTML = !d.add && !d.del ? '<div class="g">Không có thay đổi.</div>' : d.html;
   $('#pxDiffBox').hidden = false;
@@ -1435,7 +1435,9 @@ function pxRead(file) {
   const r = new FileReader();
   r.onload = () => {
     PX.file = file.name; PX.text = String(r.result); PX.runs = {};
-    PX.focus = null; PX.auto = true;
+    PX.jsonErr = null;
+    if (/\.json$/i.test(file.name)) { try { JSON.parse(PX.text); } catch (e) { PX.jsonErr = e.message; } }
+    PX.focus = PX.profiles.find(x => PX.sel.has(x.key))?.key || null; PX.auto = false; // xem diff repo đầu tiên, bấm Đẩy lên mới chạy
     pxLoadAll(); pxRender();
   };
   r.readAsText(file);
@@ -2052,7 +2054,7 @@ $('#pxList').addEventListener('change', e => {
   const sel = e.target.closest('select.pxch,select.pxdir'); if (!sel) return;
   if (sel.matches('.pxch') && !sel.value) return;
   if (sel.matches('.pxdir') && sel.selectedIndex === 0) return;
-  PX.auto = true; pxLoad(sel.dataset.k, sel.matches('.pxdir') ? (sel.value ? sel.value + '/' : '') + PX.file : sel.value); pxRender();
+  pxLoad(sel.dataset.k, sel.matches('.pxdir') ? (sel.value ? sel.value + '/' : '') + PX.file : sel.value); pxRender();
 });
 $('#pxList').addEventListener('click', e => {
   const u = e.target.closest('[data-pu]')?.dataset.pu; if (u) { e.stopPropagation(); return send('open', { url: u }); }
