@@ -49,12 +49,13 @@ jobs:
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then export VERSION="${{ github.ref_name }}"; fi
           chmod +x build.sh && PACK=1 ./build.sh ${{ matrix.rid }}
+          # Gom zip vào cùng thư mục gói Velopack: upload 1 thư mục thì file nằm phẳng ở gốc artifact
+          cp publish/GitLabMR-${{ matrix.rid }}.zip publish/velopack-${{ matrix.rid }}/
+          ls -la publish/velopack-${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
           name: GitLabMR-${{ matrix.rid }}
-          path: |
-            publish/GitLabMR-${{ matrix.rid }}.zip
-            publish/velopack-${{ matrix.rid }}/*
+          path: publish/velopack-${{ matrix.rid }}/*
 
   release:
     # Push tag dạng v1.6.0 -> tạo GitHub Release: Setup.exe / Setup.pkg + feed Velopack (Windows, macOS) và zip macOS
@@ -68,7 +69,7 @@ jobs:
           merge-multiple: true
       - name: Kiểm tra đủ file feed tự cập nhật
         run: |
-          ls -la dist
+          ls -laR dist
           test -f dist/releases.win.json && test -f dist/GitLabMR-win-Setup.exe && ls dist/*-full.nupkg
           # Mac: feed tự cập nhật theo kênh osx-arm64 (M1/M2/M3) và osx-x64 (Intel)
           test -f dist/releases.osx-arm64.json && test -f dist/releases.osx-x64.json && ls dist/*.pkg
