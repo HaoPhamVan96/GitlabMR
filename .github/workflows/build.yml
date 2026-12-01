@@ -45,17 +45,19 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Publish ${{ matrix.rid }}
+      - name: Publish ${{ matrix.rid }} + gói Velopack (Setup.pkg, feed tự cập nhật)
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then export VERSION="${{ github.ref_name }}"; fi
-          chmod +x build.sh && ./build.sh ${{ matrix.rid }}
+          chmod +x build.sh && PACK=1 ./build.sh ${{ matrix.rid }}
       - uses: actions/upload-artifact@v4
         with:
           name: GitLabMR-${{ matrix.rid }}
-          path: publish/GitLabMR-${{ matrix.rid }}.zip
+          path: |
+            publish/GitLabMR-${{ matrix.rid }}.zip
+            publish/velopack-${{ matrix.rid }}/*
 
   release:
-    # Push tag dạng v1.6.0 -> tạo GitHub Release: Setup.exe + feed Velopack (Windows) và zip macOS
+    # Push tag dạng v1.6.0 -> tạo GitHub Release: Setup.exe / Setup.pkg + feed Velopack (Windows, macOS) và zip macOS
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [windows, macos]
     runs-on: ubuntu-latest
@@ -68,6 +70,8 @@ jobs:
         run: |
           ls -la dist
           test -f dist/releases.win.json && test -f dist/GitLabMR-win-Setup.exe && ls dist/*-full.nupkg
+          # Mac: feed tự cập nhật theo kênh osx-arm64 (M1/M2/M3) và osx-x64 (Intel)
+          test -f dist/releases.osx-arm64.json && test -f dist/releases.osx-x64.json && ls dist/*.pkg
       # Release mới nhất phải chứa releases.win.json + .nupkg: app đọc qua
       # https://github.com/<repo>/releases/latest/download/releases.win.json để tự cập nhật
       - uses: softprops/action-gh-release@v2

@@ -64,5 +64,23 @@ else
   (cd "$OUT/bin" && zip -qry "$ZIP" .)
 fi
 
+# PACK=1 ./build.sh osx-arm64 -> thêm gói Velopack ở publish/velopack-<rid>: GitLabMR-<rid>-Setup.pkg (bộ cài, tự cập nhật),
+# feed releases.<rid>.json + .nupkg để app đã cài tự tải bản mới (giống Windows). Kênh = rid: Mac M1 và Mac Intel cập nhật riêng.
+if [[ "${PACK:-}" == "1" && "$RID" == osx-* ]]; then
+  VPK_VERSION="1.2.161"   # giữ trùng version gói Velopack trong GitLabMR.csproj
+  TOOLS="$ROOT/publish/tools"
+  if [[ ! -x "$TOOLS/vpk" ]]; then dotnet tool install vpk --version "$VPK_VERSION" --tool-path "$TOOLS"; fi
+  REL="$ROOT/publish/velopack-$RID"
+  rm -rf "$REL"
+  ICNS="$OUT/GitLabMR.app/Contents/Resources/AppIcon.icns"
+  if [[ -f "$ICNS" ]]; then
+    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLab MR" --packAuthors "HaoPhamVan96" --icon "$ICNS"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
+  else
+    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLab MR" --packAuthors "HaoPhamVan96"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
+  fi
+  echo "Velopack -> $REL"
+  ls -la "$REL"
+fi
+
 echo "OK -> $OUT"
 echo "Zip -> $ZIP"
