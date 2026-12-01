@@ -75,9 +75,9 @@ if [[ "${PACK:-}" == "1" && "$RID" == osx-* ]]; then
   # Giữ như bản zip cũ để cài đè / macOS nhận là cùng 1 app: GitLabMR.app, bundle id com.haopv.gitlabmr, Info.plist cũ
   ICNS="$OUT/GitLabMR.app/Contents/Resources/AppIcon.icns"
   if [[ -f "$ICNS" ]]; then
-    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLabMR" --packAuthors "HaoPhamVan96" --bundleId com.haopv.gitlabmr --plist "$OUT/GitLabMR.app/Contents/Info.plist" --icon "$ICNS"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
+    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLabMR" --packAuthors "HaoPhamVan96" --plist "$OUT/GitLabMR.app/Contents/Info.plist" --icon "$ICNS"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
   else
-    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLabMR" --packAuthors "HaoPhamVan96" --bundleId com.haopv.gitlabmr --plist "$OUT/GitLabMR.app/Contents/Info.plist"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
+    "$TOOLS/vpk" pack --packId GitLabMR --packVersion "$VERSION" --packDir "$OUT/GitLabMR.app/Contents/MacOS" --mainExe GitLabMR       --packTitle "GitLabMR" --packAuthors "HaoPhamVan96" --plist "$OUT/GitLabMR.app/Contents/Info.plist"       --channel "$RID" --runtime "$RID" --delta None --outputDir "$REL"
   fi
   echo "Velopack -> $REL"
   ls -la "$REL"
