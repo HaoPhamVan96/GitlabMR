@@ -35,26 +35,29 @@ jobs:
             publish/velopack/RELEASES
 
   macos:
+    # Chỉ build Mac chip M (M1/M2/M3) – không cần bản Mac Intel
     runs-on: macos-latest
-    strategy:
-      matrix:
-        rid: [osx-arm64, osx-x64]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - name: Publish ${{ matrix.rid }} + gói Velopack (Setup.pkg, feed tự cập nhật)
+      - name: Publish osx-arm64 + gói Velopack (Setup.pkg, feed tự cập nhật)
         run: |
           if [ "${{ github.ref_type }}" = "tag" ]; then export VERSION="${{ github.ref_name }}"; fi
-          chmod +x build.sh && PACK=1 ./build.sh ${{ matrix.rid }}
-          # Gom zip vào cùng thư mục gói Velopack: upload 1 thư mục thì file nằm phẳng ở gốc artifact
-          cp publish/GitLabMR-${{ matrix.rid }}.zip publish/velopack-${{ matrix.rid }}/
-          ls -la publish/velopack-${{ matrix.rid }}
+          chmod +x build.sh
+          mkdir -p publish/mac
+          for rid in osx-arm64; do
+            PACK=1 ./build.sh $rid
+            # Gom zip + gói Velopack vào 1 thư mục: file nằm phẳng ở gốc artifact
+            cp publish/GitLabMR-$rid.zip publish/mac/
+            cp publish/velopack-$rid/* publish/mac/
+          done
+          ls -la publish/mac
       - uses: actions/upload-artifact@v4
         with:
-          name: GitLabMR-${{ matrix.rid }}
-          path: publish/velopack-${{ matrix.rid }}/*
+          name: GitLabMR-macos
+          path: publish/mac/*
 
   release:
     # Push tag dạng v1.6.0 -> tạo GitHub Release: Setup.exe / Setup.pkg + feed Velopack (Windows, macOS) và zip macOS
@@ -70,8 +73,8 @@ jobs:
         run: |
           ls -laR dist
           test -f dist/releases.win.json && test -f dist/GitLabMR-win-Setup.exe && ls dist/*-full.nupkg
-          # Mac: feed tự cập nhật theo kênh osx-arm64 (M1/M2/M3) và osx-x64 (Intel)
-          test -f dist/releases.osx-arm64.json && test -f dist/releases.osx-x64.json && ls dist/*.pkg
+          # Mac chip M: feed tự cập nhật kênh osx-arm64
+          test -f dist/releases.osx-arm64.json && ls dist/*.pkg
       # Release mới nhất phải chứa releases.win.json + .nupkg: app đọc qua
       # https://github.com/<repo>/releases/latest/download/releases.win.json để tự cập nhật
       - uses: softprops/action-gh-release@v2
