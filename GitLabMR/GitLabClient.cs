@@ -169,6 +169,8 @@ public sealed class GlJob
     public double? Duration { get; set; }
     public bool AllowFailure { get; set; }
     public string WebUrl { get; set; } = "";
+    /// <summary>Job trigger pipeline con (lấy từ /bridges): id nằm ở bảng khác, không retry / play bằng API job.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Bridge { get; set; }
 }
 
 /// <summary>Client tối giản cho GitLab REST API v4, xác thực bằng Personal/Project Access Token.</summary>
@@ -348,10 +350,23 @@ public sealed class GitLabClient : IBranchApi
     public async Task<List<GlJob>> GetPipelineJobsAsync(long projectId, long pipelineId, CancellationToken ct)
     {
         var jobs = await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/jobs?per_page=100", null, ct);
-        try { jobs.AddRange(await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/bridges?per_page=100", null, ct)); }
+        try
+        {
+            var bridges = await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/bridges?per_page=100", null, ct);
+            foreach (var b in bridges) b.Bridge = true;
+            jobs.AddRange(bridges);
+        }
         catch (GitLabException) { /* GitLab cũ không có bridges */ }
         return jobs;
     }
+
+    /// <summary>Chạy lại 1 job (tạo bản chạy mới của job trên cùng pipeline).</summary>
+    public Task<GlJob> RetryJobAsync(long projectId, long jobId, CancellationToken ct) =>
+        SendAsync<GlJob>(HttpMethod.Post, $"projects/{projectId}/jobs/{jobId}/retry", null, ct);
+
+    /// <summary>Bấm Play cho job manual.</summary>
+    public Task<GlJob> PlayJobAsync(long projectId, long jobId, CancellationToken ct) =>
+        SendAsync<GlJob>(HttpMethod.Post, $"projects/{projectId}/jobs/{jobId}/play", null, ct);
 
     public sealed class GlTreeItem
     {

@@ -67,13 +67,15 @@ internal static class Program
         System.Threading.Timer? refresh = null;
         var quitting = false;
         var told = false;
-        void ShowWin() => window.Invoke(() =>
+        void ShowRaw() => window.Invoke(() =>
         {
             var h = window.WindowHandle;
             ShowWindow(h, 5 /*SW_SHOW*/);
             if (IsIconic(h)) ShowWindow(h, 9 /*SW_RESTORE*/);
             SetForegroundWindow(h);
         });
+        void ShowWin() { host.LockOnTrayRestore(); /* mở lại từ khay / mở app lần nữa: khoá lại (nếu bật) trước khi hiện */ ShowRaw(); }
+        host.ShowMainWindow = ShowRaw; // thao tác từ khay cần hộp mật khẩu app: hiện cửa sổ nhưng không khoá lại
         void Quit() { quitting = true; window.Invoke(() => window.Close()); }
         if (OperatingSystem.IsWindows())
         {

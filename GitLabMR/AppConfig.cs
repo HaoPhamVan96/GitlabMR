@@ -139,6 +139,8 @@ public sealed class AppConfig
 {
     public List<Workspace> Workspaces { get; set; } = new();
     public string? ActiveWorkspace { get; set; }
+    /// <summary>Khoá app bằng xác thực của máy (Windows Hello / Touch ID / mật khẩu máy). Mặc định tắt.</summary>
+    public LockConfig Lock { get; set; } = new();
 
     public List<string> BranchHistory { get; set; } = new() { "develop", "pre-uat", "uat", "staging", "master", "main" };
     public string TitleTemplate { get; set; } = "Merge branch '{source}' into '{target}'";

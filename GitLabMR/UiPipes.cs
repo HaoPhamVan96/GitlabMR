@@ -40,9 +40,14 @@ public sealed partial class AppHost
         public bool Done { get; set; }
         public DateTime Since { get; set; } = DateTime.Now;
         public List<JsonObject>? Jobs { get; set; }
+        /// <summary>Lúc phát hiện pipeline fail (để tự kiểm tra lại nhẹ nhàng, phòng khi retry trên web GitLab).</summary>
+        public DateTime? FailSince { get; set; }
+        public DateTime? Checked { get; set; }
     }
 
     private const int MaxRounds = 12;
+    /// <summary>Pipeline fail: kiểm tra lại mỗi phút trong 1 giờ đầu (bạn retry job trên web thì panel tự thấy đang chạy lại).</summary>
+    private static readonly TimeSpan FailWatch = TimeSpan.FromHours(1), FailEvery = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(5), UiPipeMax = TimeSpan.FromHours(3);
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
     /// <summary>Merge xong quá chừng này chưa thấy pipeline trên branch đích thì thôi chờ.</summary>
@@ -66,8 +71,8 @@ public sealed partial class AppHost
             }
             catch { list = new(); }
             // App tắt giữa lúc đang tạo pipeline: không biết đã tạo chưa
-            foreach (var it in list.SelectMany(r => r.Items).Where(i => i.Status == "creating"))
-            { it.Status = "error"; it.Text = "App đã tắt khi đang tạo pipeline – bấm Chạy lại"; it.Final = true; }
+            foreach (var it in list.SelectMany(r => r.Items).Where(i => i.Status is "creating" or "finding"))
+            { it.Text = "App closed mid-way – retry"; it.Status = "error"; it.Final = true; }
             return _rounds[wsId] = list;
         }
     }
@@ -157,7 +162,7 @@ public sealed partial class AppHost
             Items = watch.Select(x => new PipeItem
             {
                 ProjectId = x.P.Id, Path = x.P.PathWithNamespace, Kind = "mr", MrUrl = x.R.Url, Outcome = x.R.Outcome.ToString(),
-                Status = "wait", Text = "Đang tìm pipeline…",
+                Status = "wait", Text = "Finding…",
             }).ToList(),
         });
     }
@@ -178,8 +183,8 @@ public sealed partial class AppHost
         Send(new { type = "branches", branches = _cfg.BranchHistory });
         var round = new PipeRound
         {
-            Title = $"Chạy pipeline trên {refName}",
-            Items = targets.Select(p => new PipeItem { ProjectId = p.Id, Path = p.PathWithNamespace, Kind = "run", Ref = refName, Status = "creating", Text = "Đang tạo pipeline…" }).ToList(),
+            Title = $"New · {refName}",
+            Items = targets.Select(p => new PipeItem { ProjectId = p.Id, Path = p.PathWithNamespace, Kind = "run", Ref = refName, Status = "creating", Text = "Creating…" }).ToList(),
         };
         AddRound(ws, round);
         Log($"── [{ws.Name}] Chạy pipeline trên {refName} · {targets.Count} project", LogKind.Info);
@@ -197,11 +202,11 @@ public sealed partial class AppHost
             {
                 if (gl == null) throw new GitLabException("Workspace chưa có token.");
                 if (!await gl.BranchExistsAsync(it.ProjectId, it.Ref!, _life.Token))
-                    lock (_rounds) { it.Status = "error"; it.Text = $"Không có branch {it.Ref}"; it.Final = true; }
+                    lock (_rounds) { it.Status = "error"; it.Text = $"No branch {it.Ref}"; it.Final = true; }
                 else
                 {
                     var pl = await gl.CreatePipelineAsync(it.ProjectId, it.Ref!, _life.Token);
-                    lock (_rounds) { it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"Pipeline #{pl.Id} trên {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
+                    lock (_rounds) { it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"#{pl.Id} · {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
                     Log($"[{it.Path}] Pipeline #{pl.Id} trên {it.Ref} {pl.WebUrl}", LogKind.Success);
                 }
             }
@@ -233,7 +238,7 @@ public sealed partial class AppHost
     {
         if (FindItem(m) is not var (it, ws)) throw new GitLabException("Không còn dòng này – mở lại panel.");
         if (string.IsNullOrEmpty(it.Ref)) throw new GitLabException("Chưa biết branch của pipeline này – đợi tìm xong pipeline rồi chạy lại.");
-        lock (_rounds) { it.Kind = "run"; it.Pid = null; it.Status = "creating"; it.Text = "Đang tạo pipeline…"; it.Final = false; it.Done = false; it.Url = null; it.Jobs = null; it.Started = null; it.Duration = null; }
+        lock (_rounds) { it.Kind = "run"; it.Pid = null; it.Status = "creating"; it.Text = "Creating…"; it.Final = false; it.Done = false; it.Url = null; it.Jobs = null; it.Started = null; it.Duration = null; }
         SendPipes(ws.Id);
         _ = Task.Run(() => CreatePipelinesAsync(ws, new() { it }));
     }
@@ -247,6 +252,188 @@ public sealed partial class AppHost
         lock (_rounds) { it.Status = pl.Status; }
         SendPipes(ws.Id);
         WakePipes();
+    }
+
+    /// <summary>
+    /// Chạy lại 1 step (stage) trên pipeline cũ của nhiều repo trong 1 lượt: mọi job thuộc stage đó được retry (manual thì Play).
+    /// Không tạo pipeline mới. only: chỉ repo có job fail / huỷ trong stage; ids: chỉ các project này (nút ⟳ từng dòng).
+    /// </summary>
+    private void PipeRerun(JsonNode m)
+    {
+        var rid = Str(m, "round");
+        var stage = Str(m, "stage");
+        var only = Bool(m, "only");
+        var ids = m["ids"]?.AsArray().Select(x => (long)x!).ToHashSet();
+        if (stage.Length == 0) throw new GitLabException("Chọn step cần chạy lại.");
+        Workspace? ws = null; PipeRound? round = null;
+        lock (_rounds)
+            foreach (var w in _cfg.Workspaces.Where(w => w.Kind == "gitlab"))
+                if (RoundsOf(w.Id).FirstOrDefault(r => r.Id == rid) is { } r) { ws = w; round = r; break; }
+        if (ws == null || round == null) throw new GitLabException("Không còn lượt này – mở lại panel.");
+        List<PipeItem> items;
+        lock (_rounds)
+            items = round.Items.Where(i => i.Jobs != null && i.Jobs.Any(j => (string?)j["s"] == stage)
+                                           && (ids == null || ids.Contains(i.ProjectId))
+                                           && (!only || i.Jobs.Any(j => (string?)j["s"] == stage && (string?)j["st"] is "failed" or "canceled"))).ToList();
+        if (items.Count == 0) throw new GitLabException("Không có repo nào có step này" + (only ? " ở trạng thái fail / huỷ." : "."));
+        Log($"── [{ws.Name}] Chạy lại step \"{stage}\" · {items.Count} repo", LogKind.Info);
+        var wsx = ws;
+        _ = Task.Run(() => RerunStageAsync(wsx, stage, items));
+    }
+
+    private async Task RerunStageAsync(Workspace ws, string stage, List<PipeItem> items)
+    {
+        var gl = PipeGl(ws);
+        using var gate = new SemaphoreSlim(5);
+        await Task.WhenAll(items.Select(async it =>
+        {
+            await gate.WaitAsync(_life.Token);
+            try
+            {
+                if (gl == null) throw new GitLabException("Workspace chưa có token.");
+                List<JsonObject> jobs;
+                lock (_rounds) jobs = it.Jobs!.Where(j => (string?)j["s"] == stage).ToList();
+                var done = 0; var skipped = new List<string>();
+                foreach (var j in jobs)
+                {
+                    var id = (long?)j["id"] ?? 0; var st = (string?)j["st"] ?? ""; var name = (string?)j["n"] ?? "";
+                    if (id == 0 || (bool?)j["br"] == true) { skipped.Add($"{name} (trigger job – retry on GitLab)"); continue; }
+                    if (st is "running" or "pending" or "created" or "preparing" or "waiting_for_resource" or "scheduled") { skipped.Add($"{name} (running)"); continue; }
+                    if (st == "manual") await gl.PlayJobAsync(it.ProjectId, id, _life.Token); else await gl.RetryJobAsync(it.ProjectId, id, _life.Token);
+                    done++;
+                }
+                lock (_rounds)
+                {
+                    it.Final = false; it.Done = false; it.Since = DateTime.Now; // quay lại theo dõi
+                    it.Text = done > 0 ? $"Re-ran {stage} ({done} jobs)" + (skipped.Count > 0 ? $", skipped: {string.Join("; ", skipped)}" : "")
+                                       : $"{stage}: nothing re-ran – {string.Join("; ", skipped)}";
+                }
+                Log($"[{it.Path}] Chạy lại step {stage}: {done} job" + (skipped.Count > 0 ? $", bỏ qua {skipped.Count}" : ""), done > 0 ? LogKind.Success : LogKind.Warn);
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                lock (_rounds) it.Text = $"Re-run {stage} failed: {Describe(ex)}";
+                Log($"[{it.Path}] Chạy lại step {stage} lỗi: {Describe(ex)}", LogKind.Error);
+            }
+            finally { gate.Release(); }
+        }));
+        SavePipes(ws.Id);
+        SendPipes(ws.Id);
+        WakePipes();
+    }
+
+    private static List<JsonObject> JobsJson(List<GlJob> list) =>
+        list.OrderBy(j => j.Id).Select(j => new JsonObject
+        {
+            ["id"] = j.Id, ["br"] = j.Bridge, ["s"] = j.Stage, ["n"] = j.Name, ["st"] = j.Status, ["d"] = j.Duration, ["af"] = j.AllowFailure, ["u"] = j.WebUrl,
+        }).ToList();
+
+    /// <summary>
+    /// "Thêm pipeline có sẵn": lấy pipeline mới nhất của 1 branch (trong N ngày gần đây) cho các project đã tick, kể cả pipeline
+    /// do người khác / lúc khác tạo, đưa vào panel thành 1 lượt để xem step và chạy lại step. Chỉ đọc từ GitLab.
+    /// </summary>
+    private void PipeImport(JsonNode m)
+    {
+        var ws = _ws;
+        if (ws.Kind != "gitlab") throw new GitLabException("Thêm pipeline có sẵn chỉ dùng ở tab GitLab.");
+        var st = St;
+        if (!st.IsConnected) throw new GitLabException("Kết nối trước đã.");
+        var refName = Str(m, "ref");
+        if (refName.Length == 0) throw new GitLabException("Nhập branch của pipeline cần tìm.");
+        var days = Math.Clamp((int?)m["days"] ?? 14, 1, 365);
+        var targets = Ids(m).Where(st.Projects.ContainsKey).Select(id => st.Projects[id]).ToList();
+        if (targets.Count == 0) throw new GitLabException("Chưa chọn project nào.");
+        _cfg.RememberBranch(refName);
+        TrySave();
+        var round = new PipeRound
+        {
+            Title = $"Old · {refName} ({days}d)",
+            Items = targets.Select(p => new PipeItem { ProjectId = p.Id, Path = p.PathWithNamespace, Kind = "run", Ref = refName, Status = "finding", Text = "Finding…" }).ToList(),
+        };
+        AddRound(ws, round);
+        Log($"── [{ws.Name}] Tìm pipeline của {refName} trong {days} ngày · {targets.Count} project", LogKind.Info);
+        _ = Task.Run(() => ImportPipelinesAsync(ws, round.Items, refName, days));
+    }
+
+    private async Task ImportPipelinesAsync(Workspace ws, List<PipeItem> items, string refName, int days)
+    {
+        var gl = PipeGl(ws);
+        var since = DateTime.UtcNow.AddDays(-days);
+        using var gate = new SemaphoreSlim(5);
+        await Task.WhenAll(items.Select(async it =>
+        {
+            await gate.WaitAsync(_life.Token);
+            try
+            {
+                if (gl == null) throw new GitLabException("Workspace chưa có token.");
+                var pl = (await gl.GetPipelinesByRefAsync(it.ProjectId, refName, _life.Token))
+                    .Where(x => (x.CreatedAt?.ToUniversalTime() ?? DateTime.MinValue) >= since).OrderByDescending(x => x.Id).FirstOrDefault();
+                if (pl == null)
+                {
+                    lock (_rounds) { it.Status = "none"; it.Text = $"No pipeline ({days}d)"; it.Final = true; }
+                    return;
+                }
+                pl = await gl.GetPipelineAsync(it.ProjectId, pl.Id, _life.Token); // đủ giờ chạy
+                List<JsonObject>? jobs = null;
+                try { jobs = JobsJson(await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, _life.Token)); }
+                catch (Exception ex) when (ex is not OperationCanceledException) { }
+                lock (_rounds)
+                {
+                    it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Jobs = jobs;
+                    it.Text = $"#{pl.Id} · {pl.Ref}" + (pl.CreatedAt is { } c ? $" · {c.ToLocalTime():dd/MM HH:mm}" : "");
+                    it.Started = pl.StartedAt ?? pl.CreatedAt;
+                    it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } s0 ? (fin - s0).TotalSeconds : null);
+                    it.Done = UiPipeDone.Contains(pl.Status);
+                    it.Final = it.Done;          // đã xong thì không cần theo dõi; đang chạy thì vòng theo dõi lo tiếp
+                    if (pl.Status == "failed") it.FailSince = DateTime.Now;
+                    it.Since = DateTime.Now;
+                }
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                lock (_rounds) { it.Status = "error"; it.Text = Describe(ex); it.Final = true; }
+                Log($"[{it.Path}] Không lấy được pipeline của {refName}: {Describe(ex)}", LogKind.Warn);
+            }
+            finally { gate.Release(); }
+        }));
+        SavePipes(ws.Id);
+        SendPipes(ws.Id);
+        WakePipes();
+    }
+
+    /// <summary>
+    /// Làm mới: đọc lại trạng thái từ GitLab (chỉ đọc, không chạy gì), kể cả dòng đã xong – dùng khi retry job trên web GitLab.
+    /// scope: all (mọi lượt của tab GitLab đang xem) / round (1 lượt) / item (1 repo).
+    /// </summary>
+    private void PipeRefresh(JsonNode m)
+    {
+        var scope = Str(m, "scope");
+        var rid = Str(m, "round");
+        var pid = (long?)m["id"] ?? 0;
+        List<PipeItem> items = new();
+        lock (_rounds)
+        {
+            if (scope == "all")
+            {
+                var wsId = PipeWsOf(_ws) ?? throw new GitLabException("Tab này chưa có pipeline nào.");
+                items = RoundsOf(wsId).SelectMany(r => r.Items).ToList();
+            }
+            else
+            {
+                PipeRound? round = null;
+                foreach (var w in _cfg.Workspaces.Where(w => w.Kind == "gitlab"))
+                    if (RoundsOf(w.Id).FirstOrDefault(r => r.Id == rid) is { } r) { round = r; break; }
+                if (round == null) throw new GitLabException("Không còn lượt này – mở lại panel.");
+                items = scope == "round" ? round.Items.ToList() : round.Items.Where(i => i.ProjectId == pid).ToList();
+            }
+            items = items.Where(i => i.Status is not ("creating" or "finding") && !(i.Kind == "run" && i.Pid == null)).ToList();
+            foreach (var it in items) { it.Final = false; it.Since = DateTime.Now; it.Checked = null; } // quay lại theo dõi
+        }
+        if (items.Count == 0) { Send(new { type = "toast", text = "Nothing to refresh" }); return; }
+        WakePipes();
+        Send(new { type = "toast", text = $"Refreshing {items.Count}…" });
     }
 
     private void PipeClear()
@@ -266,13 +453,22 @@ public sealed partial class AppHost
         {
             while (!_life.IsCancellationRequested)
             {
-                var busy = false;
+                var busy = false; var watching = false;
                 foreach (var ws in _cfg.Workspaces.Where(w => w.Kind == "gitlab").ToList())
                 {
-                    List<PipeItem> live;
-                    lock (_rounds) live = RoundsOf(ws.Id).SelectMany(r => r.Items).Where(i => !i.Final && i.Status != "creating").ToList();
+                    List<PipeItem> live; int pendingFail;
+                    lock (_rounds)
+                    {
+                        var all = RoundsOf(ws.Id).SelectMany(r => r.Items).ToList();
+                        var now = DateTime.Now;
+                        bool Failing(PipeItem i) => i.Final && i.Status == "failed" && i.Pid != null && i.FailSince is { } f && now - f < FailWatch;
+                        live = all.Where(i => (!i.Final && i.Status != "creating" && i.Status != "finding")
+                                              || (Failing(i) && now - (i.Checked ?? DateTime.MinValue) >= FailEvery)).ToList();
+                        pendingFail = all.Count(Failing);
+                    }
+                    if (pendingFail > 0) watching = true;
                     if (live.Count == 0) continue;
-                    busy = true;
+                    if (live.Any(i => !i.Final)) busy = true;
                     var gl = PipeGl(ws);
                     if (gl == null) continue;
                     // Hỏi GitLab song song (mỗi repo ~4–5 request): lần lượt thì nhiều repo mất cả chục giây mỗi vòng
@@ -288,7 +484,7 @@ public sealed partial class AppHost
                             {
                                 lock (_rounds)
                                 {
-                                    it.Text = "Không đọc được pipeline: " + Describe(ex);
+                                    it.Text = "Read error: " + Describe(ex);
                                     // MR / pipeline không còn (404): dừng theo dõi dòng này
                                     if (ex is GitLabException { Status: System.Net.HttpStatusCode.NotFound }) { it.Status = "error"; it.Final = true; }
                                 }
@@ -301,7 +497,7 @@ public sealed partial class AppHost
                     SavePipes(ws.Id);
                     SendPipes(ws.Id);
                 }
-                try { await _pipeWake.WaitAsync(busy ? UiPipeEvery : TimeSpan.FromMinutes(5), _life.Token); }
+                try { await _pipeWake.WaitAsync(busy ? UiPipeEvery : watching ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5), _life.Token); }
                 catch (OperationCanceledException) { return; }
             }
         });
@@ -315,13 +511,13 @@ public sealed partial class AppHost
         if (it.Kind == "run" && it.Pid is { } runId)
         {
             pl = await gl.GetPipelineAsync(it.ProjectId, runId, ct);
-            text = $"Pipeline #{pl.Id} trên {pl.Ref}";
+            text = $"#{pl.Id} · {pl.Ref}";
             final = UiPipeDone.Contains(pl.Status);
         }
         else
         {
             var iid = MrIid(it.MrUrl);
-            if (iid == null) { it.Status = "none"; it.Text = "Không rõ MR"; it.Final = true; return; }
+            if (iid == null) { it.Status = "none"; it.Text = "Unknown MR"; it.Final = true; return; }
             var mr = await gl.GetMrAsync(it.ProjectId, iid.Value, ct);
             if (mr.State == "merged")
             {
@@ -332,12 +528,12 @@ public sealed partial class AppHost
                 {
                     it.Url = it.MrUrl; it.Jobs = null; it.Started = null; it.Duration = null;
                     if (DateTime.Now - (mr.MergedAt?.ToLocalTime() ?? it.Since) > NoPipeAfterMerge)
-                    { it.Status = "none"; it.Text = $"Đã merge vào {mr.TargetBranch}, không có pipeline nào chạy sau merge"; it.Final = true; }
-                    else { it.Status = "pending"; it.Text = $"Đã merge vào {mr.TargetBranch}, chờ pipeline khởi chạy…"; }
+                    { it.Status = "none"; it.Text = $"Merged into {mr.TargetBranch}, no pipeline after merge"; it.Final = true; }
+                    else { it.Status = "pending"; it.Text = $"Merged into {mr.TargetBranch}, waiting for pipeline…"; }
                     return;
                 }
                 pl = await gl.GetPipelineAsync(it.ProjectId, pl.Id, ct); // lấy đủ giờ chạy
-                text = $"Pipeline #{pl.Id} trên {pl.Ref} (sau merge)";
+                text = $"#{pl.Id} · {pl.Ref} (merged)";
                 final = UiPipeDone.Contains(pl.Status);
             }
             else if (mr.State is "closed" or "locked") { it.Status = "none"; it.Text = $"MR {mr.State}"; it.Url = it.MrUrl; it.Final = true; return; }
@@ -347,14 +543,14 @@ public sealed partial class AppHost
                 var hp = mr.HeadPipeline;
                 if (hp == null)
                 {
-                    it.Status = "none"; it.Text = "MR chưa có pipeline"; it.Url = it.MrUrl;
+                    it.Status = "none"; it.Text = "MR has no pipeline"; it.Url = it.MrUrl;
                     it.Final = it.Outcome != nameof(MrOutcome.AutoMerge);
                     return;
                 }
                 pl = await gl.GetPipelineAsync(it.ProjectId, hp.Id, ct);
                 // Chờ auto-merge: pipeline MR pass rồi còn pipeline trên branch đích sau khi merge
                 final = UiPipeDone.Contains(pl.Status) && (it.Outcome != nameof(MrOutcome.AutoMerge) || pl.Status != "success");
-                text = !final && pl.Status == "success" ? $"Pipeline #{pl.Id} của MR pass, chờ auto-merge…" : $"Pipeline #{pl.Id} của MR";
+                text = !final && pl.Status == "success" ? $"#{pl.Id} · MR passed, waiting auto-merge" : $"#{pl.Id} · MR";
             }
         }
 
@@ -362,14 +558,13 @@ public sealed partial class AppHost
         try
         {
             var list = await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, ct);
-            jobs = list.OrderBy(j => j.Id).Select(j => new JsonObject
-            {
-                ["s"] = j.Stage, ["n"] = j.Name, ["st"] = j.Status, ["d"] = j.Duration, ["af"] = j.AllowFailure, ["u"] = j.WebUrl,
-            }).ToList();
+            jobs = JobsJson(list);
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* không đọc được job: vẫn hiện trạng thái pipeline */ }
 
         it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
+        it.Checked = DateTime.Now;
+        if (final && pl.Status == "failed") it.FailSince ??= DateTime.Now; else it.FailSince = null;
         it.Started = pl.StartedAt ?? pl.CreatedAt;
         it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } st0 ? (fin - st0).TotalSeconds : null);
         it.Done = UiPipeDone.Contains(pl.Status);

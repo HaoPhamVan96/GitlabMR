@@ -19,6 +19,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 | `ProxyFlow.cs` | **Cập nhật proxy**: thả 1 file → Gerrit change → +2/Submit → chờ sync → merge GitLab → pipeline (chạy song song nhiều repo) |
 | `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |
 | `Updater.cs` | Tự cập nhật bằng Velopack (Windows + macOS đều qua feed GitHub Releases) |
+| `AppLock.cs`, `DeviceAuth.cs` | Khoá app bằng xác thực máy (Windows Hello / mật khẩu máy; macOS Touch ID qua osascript): `GateAsync` chặn thao tác nhạy cảm trong `OnMessage` (mức 1 luôn hỏi, mức 2 nhớ vài phút), khoá khi mở app / khay / Win+L / idle. Auto vẫn chạy nền khi khoá. Lối thoát: env `GITLABMR_NOLOCK=1` |
 | `Platform.cs` | `Platform.AppData` (đọc env `APPDATA` khi có `GITLABMR_INSTANCE`, để test cô lập), mã hoá token |
 
 ## Quy ước quan trọng
@@ -32,7 +33,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 - Không in token / mật khẩu ra chat hay log; không đọc `NuGet.Config` ra màn hình.
 
 ## Build, chạy thử, release
-- Build debug: `dotnet build GitLabMR/GitLabMR.csproj -c Debug` (exe ở `GitLabMR/bin/Debug/net8.0/`).
+- Build debug: `dotnet build GitLabMR/GitLabMR.csproj -c Debug` (Windows target là `net8.0-windows10.0.19041.0` để gọi WinRT / Windows Hello: exe ở `GitLabMR/bin/Debug/net8.0-windows10.0.19041.0/`; macOS vẫn `net8.0`, code WinRT nằm trong `#if WINDOWS`).
 - Bản publish Windows: `.\build.ps1` → `publish\win-x64\GitLabMR.exe` (**không build được khi exe này đang chạy** – nhờ người dùng thoát hẳn app ở khay).
 - **Chạy bản thử không đụng dữ liệu thật**: đặt env `APPDATA=<thư mục riêng>`, `WEBVIEW2_USER_DATA_FOLDER`, `GITLABMR_INSTANCE=x`, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, copy `config.json` vào `<thư mục riêng>\GitLabMR` và **tắt Auto** (`"Enabled": false`), tắt Zalo / XlsxGuard nếu cần. Điều khiển UI qua CDP (cổng 9333). Chạy exe bằng `run_in_background` (PowerShell tool giết process con khi lệnh kết thúc).
 - Chỉ dừng các process nằm trong `bin\Debug`, **không bao giờ** dừng exe `publish\` hay `%LOCALAPPDATA%\GitLabMR\current` của người dùng.

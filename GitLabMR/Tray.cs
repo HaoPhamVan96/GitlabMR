@@ -32,6 +32,7 @@ public sealed partial class AppHost
     /// <summary>Tooltip của icon khay.</summary>
     public string TrayTooltip()
     {
+        if (LockActive && _locked) return "GitLab MR · đang khoá";
         var ws = AutoWorkspaces().ToList();
         if (ws.Count == 0) return "GitLab MR · Auto đang tắt";
         var waiting = ws.Sum(w => { var a = AutoOf(w.Id); lock (a.Jobs) return a.Jobs.Count + a.Pipes.Count; });
@@ -42,6 +43,16 @@ public sealed partial class AppHost
     internal List<TrayIcon.Item> TrayMenu(Action open, Action quit)
     {
         var items = new List<TrayIcon.Item>();
+        // Đang khoá: không lộ tên repo / branch / sự kiện ở khay
+        if (LockActive && _locked)
+        {
+            items.Add(new("🔒 GitLab MR đang khoá"));
+            items.Add(new("Auto vẫn chạy nền", null));
+            items.Add(new("", Separator: true));
+            items.Add(new("Mở GitLab MR", open, Bold: true));
+            items.Add(new("Thoát hẳn", () => GatedTray("trayQuit", "Thoát GitLab MR", quit)));
+            return items;
+        }
         var ws = AutoWorkspaces().ToList();
         if (ws.Count == 0) items.Add(new("⚡ Auto đang tắt (bật trong app → ⚡ Auto)"));
         foreach (var w in ws)
@@ -70,16 +81,24 @@ public sealed partial class AppHost
         items.Add(new("Mở GitLab MR", open, Bold: true));
         if (ws.Count > 0)
         {
-            items.Add(new("Quét ngay", () => { foreach (var w in AutoWorkspaces()) _ = Task.Run(() => AutoTickAsync(w, _life.Token)); }));
-            items.Add(new("Tạm dừng Auto", () =>
+            items.Add(new("Quét ngay", () => GatedTray("auto", "Quét Auto ngay", () => { foreach (var w in AutoWorkspaces()) _ = Task.Run(() => AutoTickAsync(w, _life.Token)); })));
+            items.Add(new("Tạm dừng Auto", () => GatedTray("trayPause", _autoPaused ? "Chạy lại Auto" : "Tạm dừng Auto", () =>
             {
                 _autoPaused = !_autoPaused;
                 if (_autoPaused) { foreach (var w in AutoWorkspaces()) StopAuto(w.Id); Log("[Auto] Tạm dừng từ khay hệ thống", LogKind.Warn); }
                 else { Log("[Auto] Chạy lại từ khay hệ thống", LogKind.Info); StartAllAuto(); }
                 foreach (var w in AutoWorkspaces()) SendAutoState(w);
-            }, Checked: _autoPaused));
+            }), Checked: _autoPaused));
         }
-        items.Add(new("Thoát hẳn", quit));
+        items.Add(new("Thoát hẳn", () => GatedTray("trayQuit", "Thoát GitLab MR", quit)));
         return items;
     }
+
+    /// <summary>Thao tác từ menu khay: qua xác thực (nếu bật khoá) rồi mới chạy. Chạy ở luồng riêng để không treo khay.</summary>
+    private void GatedTray(string actionId, string reason, Action act) =>
+        _ = Task.Run(async () =>
+        {
+            if (LockActive && LockMode != "device" && ActionOn(actionId)) { try { ShowMainWindow?.Invoke(); } catch { } } // hộp mật khẩu app nằm trong cửa sổ
+            if (await RequireAsync(actionId, reason)) act();
+        });
 }

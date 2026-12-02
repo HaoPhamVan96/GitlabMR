@@ -275,7 +275,12 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .pgh .tm{color:var(--faint);font-size:11.5px}
 .pgh>svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;color:var(--muted);transition:transform .15s;flex:none}
 .pg.closed .pgh>svg{transform:rotate(-90deg)} .pg.closed .pr{display:none}
-.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 80px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
+.rrbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--line2);font-size:12px;color:var(--muted)}
+.pg.closed .rrbar{display:none}
+.rrchip{border:1px solid var(--line);background:none;color:var(--text);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
+.rrchip:hover{background:var(--line2)} .rrchip.on{background:var(--info-bg);border-color:var(--info);color:var(--info)}
+.rrchip small{color:var(--faint);margin-left:4px} .rrchip.on small{color:var(--info)}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 112px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
 .pr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pr .nm .ns{color:var(--faint)}
 .pr .tx{color:var(--muted);font-size:11.5px;margin-left:6px}
 .pr .el{color:var(--muted);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
@@ -316,6 +321,19 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .adlg-foot{display:flex;align-items:center;gap:8px;padding:10px 14px 10px 18px;border-top:1px solid var(--line)}
 .adlg-foot .hint{margin-right:auto;font-size:11.5px;color:var(--faint)}
 @media (max-width:620px){.adlg-body{flex-direction:column}.anav{width:auto;flex-direction:row;border-right:0;border-bottom:1px solid var(--line);overflow-x:auto}}
+/* Khoá app: toàn bộ giao diện bị làm mờ nặng + khoá chuột / bàn phím, chỉ còn màn hình khoá */
+body.locked > *:not(#lockScr):not(#toast):not(#authDlg){filter:blur(34px) saturate(.4);pointer-events:none;user-select:none;transition:filter .15s}
+#lockScr{position:fixed;inset:0;z-index:1000;display:none;place-items:center;background:color-mix(in srgb,var(--bg) 78%,transparent);backdrop-filter:blur(30px)}
+body.locked #lockScr{display:grid}
+body.locked .toast{z-index:1100}
+#lockScr .box{text-align:center;max-width:340px;padding:26px 28px;border-radius:16px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--pop)}
+#lockScr svg{width:34px;height:34px;stroke:currentColor;fill:none;stroke-width:1.8;color:var(--muted)}
+#lockScr h3{margin:10px 0 4px;font-size:16px} #lockScr p{margin:0 0 14px;color:var(--muted);font-size:12.5px}
+#lockScr .row{display:flex;flex-direction:column;gap:8px}
+#lockScr .msg{margin-top:10px;font-size:12px;color:var(--err);min-height:16px}
+.lkgrp{border:1px solid var(--line);border-radius:9px;padding:8px 12px;margin-bottom:8px}
+.lkgrp h5{margin:0 0 4px;font-size:12px;color:var(--muted)}
+.lkgrp label{display:flex;align-items:flex-start;gap:8px;padding:3px 0;font-size:12.5px}
 .autobtn{display:flex;align-items:center;gap:5px;height:28px;padding:0 11px;border-radius:14px;flex:none;font:inherit;font-size:12px;font-weight:600;cursor:pointer;
   border:1px solid var(--line);background:var(--panel);color:var(--muted)}
 .autobtn svg{width:13px;height:13px;stroke-width:2.2}
@@ -382,6 +400,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
   <button id="brand" class="brand" title="GitLab MR – bấm để kiểm tra cập nhật"><span id="ver" class="ver"></span></button>
   <nav id="wsTabs" class="wstabs"></nav>
   <button id="wsAdd" class="icon" title="Thêm workspace (GitLab / token khác)"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button id="lockBtn" class="autobtn" title="Khoá app bằng Windows Hello / Touch ID / mật khẩu máy">🔒</button>
   <button id="autoBtn" class="autobtn" hidden title="Cấu hình Auto submit / merge của tab Gerrit này"><svg viewBox="0 0 24 24"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>Auto</button>
   <button id="upd" class="upd" hidden></button>
   <button id="chip" class="conn-chip" title="Cài đặt workspace này"><span id="dot" class="dot"></span><b id="chipText">Chưa kết nối</b><span id="chipUser"></span><svg viewBox="0 0 24 24" class="gear"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
@@ -469,10 +488,13 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 <div id="pipesp" class="card logp" hidden>
   <div class="hd">Pipeline <span id="pipeSum" class="hint2" style="margin-left:8px;font-weight:400"></span>
     <span style="flex:1"></span>
-    <input id="pipeRef" class="in" list="pipeList" placeholder="branch, vd testing2" spellcheck="false" autocomplete="off" style="width:170px;height:28px">
+    <input id="pipeRef" class="in" list="pipeList" placeholder="branch, e.g. testing2" spellcheck="false" autocomplete="off" style="width:170px;height:28px">
     <datalist id="pipeList"></datalist>
-    <button id="pipeRun" class="btn sm primary" style="margin-left:6px" title="Chạy pipeline mới trên branch này cho các project đang tick">Chạy pipeline mới</button>
-    <button id="pipeClear" class="btn sm" style="margin-left:6px" title="Xoá các lượt đã chạy xong khỏi panel">Xoá lượt xong</button>
+    <select id="pipeDays" class="in" style="width:84px;height:28px;margin-left:6px" title="Only pipelines created within this period"><option value="3">3d</option><option value="7">7d</option><option value="14" selected>14d</option><option value="30">30d</option><option value="90">90d</option></select>
+    <button id="pipeImport" class="btn sm" style="margin-left:6px" title="Load the latest pipeline of this branch (even if created by someone else) for the ticked repos. Read-only.">Old</button>
+    <button id="pipeRun" class="btn sm primary" style="margin-left:6px" title="Create a new pipeline on this branch for the ticked repos">New</button>
+    <button id="pipeRefresh" class="btn sm" style="margin-left:6px" title="Re-read every round from GitLab (read-only) – use after retrying on the web">⟳ Refresh</button>
+    <button id="pipeClear" class="btn sm" style="margin-left:6px" title="Remove finished rounds from the panel">Clear done</button>
     <button id="pipeClose" class="icon" style="margin-left:4px" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div id="pipeBody" class="pbody"></div>
 </div>
@@ -631,6 +653,56 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
     </div>
     <div class="adlg-foot"><span class="hint">Chỉ chạy khi app đang mở. Conflict / lỗi được báo qua Zalo Bot.</span>
       <button id="aRun" class="btn sm" title="Quét 1 lượt ngay">Quét ngay</button><button id="aClose" class="btn sm">Đóng</button><button id="aSave" class="btn sm primary">Lưu</button></div>
+  </div>
+</div>
+
+<div id="lockScr" role="dialog" aria-label="GitLab MR đang khoá">
+  <div class="box">
+    <svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+    <h3>GitLab MR đang khoá</h3>
+    <p>Auto và bot Zalo vẫn chạy nền. Xác thực bằng khuôn mặt, vân tay, PIN hoặc mật khẩu máy để mở.</p>
+    <div class="row"><button id="lkUnlock" class="btn primary">Mở khoá</button><button id="lkPwd" class="btn" title="Hỏi thẳng mật khẩu của máy, dùng khi Windows Hello không nhận diện được">Dùng mật khẩu máy</button></div>
+    <div id="lkMsg" class="msg"></div>
+  </div>
+</div>
+
+<div id="authDlg" class="modal" hidden style="z-index:1200">
+  <div class="card" style="width:min(370px,92vw)">
+    <h3 style="display:flex;align-items:center;gap:8px">🔒 Xác thực</h3>
+    <div id="auReason" class="hint2" style="margin:0 0 8px"></div>
+    <input id="auPwd" type="password" class="in" placeholder="Mật khẩu app" autocomplete="off" spellcheck="false" style="width:100%">
+    <div id="auErr" class="hint2" style="margin:6px 0 0;color:var(--err);min-height:16px"></div>
+    <div class="act" style="align-items:center"><a id="auForgot" class="link" hidden href="#" title="Xác nhận bằng PIN / mật khẩu máy, app sẽ xoá mật khẩu app để bạn đặt lại">Quên mật khẩu?</a><span style="flex:1"></span>
+      <button id="auDevice" class="btn" hidden>PIN / mật khẩu máy</button><button id="auCancel" class="btn">Huỷ</button><button id="auOk" class="btn primary">Xác thực</button></div>
+  </div>
+</div>
+
+<div id="lockDlg" class="modal" hidden>
+  <div class="card" style="width:min(520px,94vw);max-height:90vh;overflow:auto">
+    <h3 style="display:flex;align-items:center;gap:8px">🔒 Khoá app <span id="lkEnv" class="hint2" style="margin:0 0 0 auto"></span></h3>
+    <label style="display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px"><input id="lkOn" type="checkbox" class="chk"> <b>Bật khoá bằng xác thực của máy</b></label>
+    <div id="lkInfo" class="hint2" style="margin:0 0 8px"></div>
+    <div class="lkgrp"><h5>Cách xác thực</h5>
+      <label><input type="radio" name="lkMode" value="device" class="chk"> Chỉ PIN / mật khẩu máy</label>
+      <label><input type="radio" name="lkMode" value="app" class="chk"> Chỉ mật khẩu app (tự đặt)</label>
+      <label><input type="radio" name="lkMode" value="either" class="chk"> Cả hai – chọn một khi mở</label>
+      <div style="display:flex;gap:6px;margin-top:6px"><input id="lkNewPw" type="password" class="in" placeholder="Mật khẩu app mới (từ 4 ký tự)" autocomplete="new-password" style="flex:1"><input id="lkNewPw2" type="password" class="in" placeholder="Nhập lại" autocomplete="new-password" style="flex:1"></div>
+      <label style="margin-top:4px"><input id="lkClearPw" type="checkbox" class="chk"> Xoá mật khẩu app</label>
+      <div id="lkPwState" class="hint2" style="margin:2px 0 0"></div>
+    </div>
+    <div class="lkgrp"><h5>Khoá lại khi</h5>
+      <label><input id="lkStart" type="checkbox" class="chk"> Mở app</label>
+      <label><input id="lkTray" type="checkbox" class="chk"> Mở lại từ khay hệ thống</label>
+      <label><input id="lkWin" type="checkbox" class="chk"> Máy khoá màn hình / ngủ</label>
+      <label><input id="lkIdleOn" type="checkbox" class="chk"> Không thao tác <select id="lkIdle" class="in" style="height:26px;width:90px"><option value="5">5 phút</option><option value="15">15 phút</option><option value="30">30 phút</option><option value="60">60 phút</option></select></label>
+    </div>
+    <div class="lkgrp" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-size:12px;color:var(--muted)">Thao tác cần xác thực:</span>
+      <button id="lkLite" class="btn sm" title="Chỉ hỏi khi: mở app / khay / không thao tác / Win+L, và 3 việc đổi quyền (tắt Chạy thử, sửa token, đổi cấu hình khoá). Merge, đẩy proxy, pipeline… không hỏi">Gọn (ít hỏi)</button>
+      <button id="lkStrict" class="btn sm" title="Hỏi cả khi merge, đẩy proxy, pipeline, bật tắt Auto… (nhớ theo thời gian bên dưới)">Chặt (hỏi nhiều)</button></div>
+    <div class="lkgrp"><h5>Mức 1 – luôn hỏi xác thực (đổi quyền truy cập)</h5><div id="lkT1"></div></div>
+    <div class="lkgrp"><h5>Mức 2 – hỏi, nhớ <select id="lkGrace" class="in" style="height:24px;width:100px"><option value="0">không nhớ</option><option value="5">5 phút</option><option value="30">30 phút</option><option value="120">2 giờ</option><option value="1440">tới khi khoá lại</option></select> (ghi lên Gerrit / GitLab)</h5><div id="lkT2"></div></div>
+    <div class="hint2" style="margin:0 0 4px">Khi khoá, giao diện bị làm mờ; Auto và bot Zalo vẫn chạy nền. Không vào được app: đặt biến môi trường <code>GITLABMR_NOLOCK=1</code> hoặc xoá mục <code>Lock</code> trong config.json.</div>
+    <div class="act"><span id="lkTestMsg" class="hint2" style="margin:0 auto 0 0"></span><button id="lkTest" class="btn">Thử xác thực</button><button id="lkClose" class="btn">Đóng</button><button id="lkSave" class="btn primary">Lưu</button></div>
   </div>
 </div>
 
@@ -999,7 +1071,7 @@ function runLabel() {
   const label = S.mode === 'branch' ? 'Tạo branch' : $('#merge').checked ? 'Tạo & merge' : 'Tạo MR';
   $('#btnRun').textContent = label + (n ? ` (${n})` : '');
   $('#autoMerge').disabled = !$('#merge').checked;
-  $('#pipeRun').textContent = 'Chạy pipeline mới' + (n ? ` (${n})` : '');
+  $('#pipeRun').textContent = 'New' + (n ? ` (${n})` : '');
 }
 
 /* ---------- list */
@@ -1056,10 +1128,10 @@ function rowHtml(p) {
 }
 /* Chip pipeline sau khi Tạo MR / merge / Chạy pipeline: tự cập nhật, bấm để mở pipeline */
 const PIPE = {
-  success: ['ok', '✓ pass'], failed: ['err', '✗ fail'], running: ['info', 'running', 1], wait: ['mute', 'tìm…', 1],
-  pending: ['warn', '⏳ pending'], created: ['warn', '⏳ pending'], waiting_for_resource: ['warn', '⏳ chờ runner'], preparing: ['warn', '⏳ chuẩn bị'],
-  scheduled: ['warn', '⏳ hẹn giờ'], manual: ['warn', '▶ manual'], canceled: ['mute', '⊘ huỷ'], skipped: ['mute', '⤼ skip'],
-  none: ['mute', '– chưa có'], error: ['err', '! lỗi'], creating: ['mute', 'đang tạo…', 1],
+  success: ['ok', '✓ pass'], failed: ['err', '✗ fail'], running: ['info', 'running', 1], wait: ['mute', 'finding…', 1], finding: ['mute', 'finding…', 1],
+  pending: ['warn', '⏳ pending'], created: ['warn', '⏳ pending'], waiting_for_resource: ['warn', '⏳ waiting runner'], preparing: ['warn', '⏳ preparing'],
+  scheduled: ['warn', '⏳ scheduled'], manual: ['warn', '▶ manual'], canceled: ['mute', '⊘ canceled'], skipped: ['mute', '⤼ skip'],
+  none: ['mute', '– none'], error: ['err', '! error'], creating: ['mute', 'creating…', 1],
 };
 /* Trạng thái job / stage → (màu, ký hiệu). Job fail nhưng allow_failure → vàng "!" như GitLab */
 function jobKind(st, af) {
@@ -1242,6 +1314,7 @@ function run(dryRun) {
 /* ---------- Panel Pipeline: mỗi lượt Tạo MR / merge / Chạy pipeline 1 nhóm, chạy nền, không khoá app */
 const CHEV = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
 const RETRY = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.3L21 15M21 20v-5h-5"/></svg>';
+const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const pipeLive = it => !it.final;
 function pipeElapsed(it) {
@@ -1250,49 +1323,90 @@ function pipeElapsed(it) {
 }
 function roundSum(r) {
   const n = r.items.length, done = r.items.filter(i => i.final).length, fail = r.items.filter(i => i.final && ['failed', 'error'].includes(i.status)).length;
-  if (done < n) return `<span class="st st-info"><i class="spin"></i><span>${done}/${n} xong</span></span>`;
+  if (done < n) return `<span class="st st-info"><i class="spin"></i><span>${done}/${n} done</span></span>`;
   if (fail) return `<span class="st st-err"><span>${fail} fail</span></span>`;
-  return r.items.every(i => i.status === 'success') ? '<span class="st st-ok"><span>Pass hết</span></span>' : '<span class="st st-mute"><span>Xong</span></span>';
+  return r.items.every(i => i.status === 'success') ? '<span class="st st-ok"><span>All passed</span></span>' : '<span class="st st-mute"><span>Done</span></span>';
+}
+/* Chạy lại 1 step (stage) trên pipeline cũ cho nhiều repo của 1 lượt */
+S.rr = {};   // roundId -> { stage, only }
+const SKIP_ICON = '<svg viewBox="0 0 24 24"><path d="M6 5v14l9-7z"/><path d="M18 5v14"/></svg>';
+function rrStages(r) {
+  const m = new Map();
+  for (const it of r.items) for (const st of pipeStages(it.jobs)) { if (!m.has(st.name)) m.set(st.name, { name: st.name, idx: m.size, n: 0 }); m.get(st.name).n++; }
+  return [...m.values()];
+}
+function rrTargets(r, stage, only, ids) {
+  return r.items.filter(it => (it.jobs || []).some(j => j.s === stage) && (!ids || ids.includes(it.id)) &&
+    (!only || it.jobs.some(j => j.s === stage && (j.st === 'failed' || j.st === 'canceled'))));
+}
+function rrAsk(roundId, ids) {
+  const r = S.rounds.find(x => x.id === roundId), c = S.rr[roundId] || {};
+  if (!r || !c.stage) return toast('Pick a step first', true);
+  const list = rrTargets(r, c.stage, !!c.only && !ids, ids);
+  if (!list.length) return toast(c.only ? 'No failed / canceled repo in this step' : 'No repo has this step', true);
+  const idx = rrStages(r).find(x => x.name === c.stage)?.idx + 1;
+  $('#mTitle').textContent = `Re-run ${idx}. ${c.stage} for ${list.length} repos?`;
+  $('#mPair').textContent = r.title;
+  $('#mList').innerHTML = list.map(it => `<li>${esc(it.path)}</li>`).join('');
+  $('#mWarn').textContent = 'Re-runs the jobs of this step on the existing pipeline (no new pipeline). Manual jobs get Play. Later steps do not re-run.';
+  $('#mWarn').hidden = false;
+  $('#mYes').textContent = 'Re-run';
+  $('#modal').hidden = false; $('#mYes').focus();
+  $('#mYes').onclick = () => { $('#modal').hidden = true; send('pipeRerun', { round: roundId, stage: c.stage, only: !!c.only && !ids, ids: ids || undefined }); };
 }
 function renderPipes() {
   const live = S.rounds.reduce((a, r) => a + r.items.filter(pipeLive).length, 0);
   $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live;
-  $('#pipeSum').textContent = live ? `${live} đang chạy · vẫn tạo / merge lượt khác bình thường` : S.rounds.length ? 'Không có pipeline nào đang chạy' : '';
-  $('#pipeRun').textContent = 'Chạy pipeline mới' + (chosen().length ? ` (${chosen().length})` : '');
+  $('#pipeSum').textContent = live ? `${live} running` : S.rounds.length ? 'None running' : '';
+  $('#pipeRun').textContent = 'New' + (chosen().length ? ` (${chosen().length})` : '');
   // Tab Gerrit: chỉ xem pipeline của tab GitLab liên kết, chạy pipeline mới làm ở tab GitLab
   const gl = S.kind !== 'gerrit';
-  $('#pipeRef').hidden = $('#pipeRun').hidden = !gl;
-  if (S.pipeVia && !gl) $('#pipeSum').textContent = `Pipeline của tab ${S.pipeVia}` + ($('#pipeSum').textContent ? ' · ' + $('#pipeSum').textContent : '');
+  $('#pipeRef').hidden = $('#pipeRun').hidden = $('#pipeImport').hidden = $('#pipeDays').hidden = !gl;
+  $('#pipeImport').textContent = 'Old' + (chosen().length ? ` (${chosen().length})` : '');
+  if (S.pipeVia && !gl) $('#pipeSum').textContent = `Tab ${S.pipeVia}` + ($('#pipeSum').textContent ? ' · ' + $('#pipeSum').textContent : '');
   if ($('#pipesp').hidden) return;
-  if (!S.rounds.length) { $('#pipeBody').innerHTML = '<div class="pempty">Chưa có lượt nào. Tạo MR / merge, hoặc nhập branch rồi bấm Chạy pipeline mới – pipeline sẽ hiện ở đây.</div>'; return; }
+  if (!S.rounds.length) { $('#pipeBody').innerHTML = '<div class="pempty">No rounds yet. Merge, or enter a branch and press New / Old.</div>'; return; }
   $('#pipeBody').innerHTML = S.rounds.map((r, ri) => {
     const open = S.pgOpen[r.id] ?? (ri === 0 || r.items.some(pipeLive));
     const t = new Date(r.at);
     return `<div class="pg${open ? '' : ' closed'}" data-r="${esc(r.id)}"><div class="pgh">${CHEV}<span class="tt" title="${esc(r.title)}">${esc(r.title)}</span>` +
-      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}</div>` +
+      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}<button class="icon" data-act="refreshRound" data-r="${esc(r.id)}" title="Refresh round" style="width:24px;height:24px">${RETRY}</button></div>` +
+      rrBar(r) +
       r.items.map(it => {
         const key = r.id + ':' + it.id, i = it.path.lastIndexOf('/');
-        const acts = (it.pid && !it.final ? `<button class="icon" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Huỷ pipeline">${STOP}</button>` : '') +
-          (it.final && it.ref ? `<button class="icon" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="Chạy lại: pipeline mới trên ${esc(it.ref)}">${RETRY}</button>` : '') +
-          (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Mở trên GitLab">${EXT}</button>` : '');
-        const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>Đang tạo…</span></span>` : pipeChip(it, key);
+        const rsel = S.rr[r.id]?.stage;
+        const acts = (rsel && (it.jobs || []).some(j => j.s === rsel) ? `<button class="icon" data-act="rerun" data-r="${esc(r.id)}" data-id="${it.id}" title="Re-run ${esc(rsel)} for this repo">${SKIP_ICON}</button>` : '') +
+          (it.pid && !it.final ? `<button class="icon" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Cancel">${STOP}</button>` : '') +
+          (it.final && it.ref ? `<button class="icon" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="New pipeline on ${esc(it.ref)}">${PLAY}</button>` : '') +
+          (it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh">${RETRY}</button>` : '') +
+          (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '');
+        const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>creating…</span></span>` : pipeChip(it, key);
         return `<div class="pr"><span class="nm" title="${esc(it.path)} · ${esc(it.text)}"><span class="ns">${esc(it.path.slice(0, i + 1))}</span>${esc(it.path.slice(i + 1))}` +
           `<span class="tx">${esc(it.text)}</span></span>${chip}<span class="el" ${!it.final && !it.done && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
       }).join('') + '</div>';
   }).join('');
 }
+function rrBar(r) {
+  const stages = rrStages(r);
+  if (!stages.length) return '';
+  const c = S.rr[r.id] || {};
+  return `<div class="rrbar" data-r="${esc(r.id)}"><span>Re-run:</span>` +
+    stages.map(x => `<button class="rrchip${c.stage === x.name ? ' on' : ''}" data-stage="${esc(x.name)}" title="Re-run jobs of ${esc(x.name)}">${x.idx + 1}. ${esc(x.name)}<small>${x.n}</small></button>`).join('') +
+    `<span style="flex:1"></span><label style="display:flex;align-items:center;gap:5px"><input type="checkbox" class="chk rr-only"${c.only ? ' checked' : ''}> failed only</label>` +
+    `<button class="btn sm rr-go"${c.stage ? '' : ' disabled'}>${c.stage ? 'Re-run ' + (stages.find(x => x.name === c.stage)?.idx + 1 || '') : 'Pick a step'}</button></div>`;
+}
 setInterval(() => document.querySelectorAll('#pipeBody [data-since]').forEach(e => { e.textContent = fmtDur((Date.now() - new Date(e.dataset.since)) / 1000); }), 1000);
 function pipeRunNew() {
   if (!S.connected) return toast('Kết nối trước đã', true);
   const ref = $('#pipeRef').value.trim();
-  if (!ref) { $('#pipeRef').focus(); return toast('Nhập branch cần chạy pipeline', true); }
+  if (!ref) { $('#pipeRef').focus(); return toast('Enter a branch', true); }
   const list = chosen();
-  if (!list.length) return toast('Tick các project cần chạy pipeline trước', true);
-  $('#mTitle').textContent = `Chạy pipeline cho ${list.length} project?`;
+  if (!list.length) return toast('Tick repos first', true);
+  $('#mTitle').textContent = `New pipeline for ${list.length} repos?`;
   $('#mPair').textContent = `Branch ${ref}`;
   $('#mList').innerHTML = list.map(p => `<li>${esc(p.ns + p.name)}</li>`).join('');
   $('#mWarn').hidden = true;
-  $('#mYes').textContent = 'Chạy pipeline';
+  $('#mYes').textContent = 'Run';
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; S.pgOpen = {}; send('pipeRun', { ref, ids: list.map(p => p.id) }); };
 }
@@ -1484,6 +1598,65 @@ function showSummary(counts, dryRun) {
 }
 
 /* ---------- messages from C# */
+/* ---------- Khoá app (xem AppLock.cs) */
+S.lock = { active: false, locked: false, idleOn: false, idleMin: 15, cfg: null };
+const LK_LABEL = {
+  autoReal: 'Tắt Chạy thử của Auto (chuyển sang chạy thật)', secrets: 'Sửa token / mật khẩu, thêm xoá workspace', autoRules: 'Sửa reviewer, account dev, repo quét, file proxy',
+  claude: 'Sửa đường dẫn Claude / auto-fix conflict', zalo: 'Sửa bot Zalo, nơi nhận tin', lockcfg: 'Đổi cấu hình khoá này',
+  merge: 'Tạo MR, merge, tạo branch hàng loạt', submit: '+2 và Submit change (tab Gerrit)', proxy: 'Đẩy file proxy', pipeline: 'Pipeline New, Re-run, Cancel',
+  auto: 'Bật / tắt Auto, Quét ngay', update: 'Cập nhật app và khởi động lại', trayPause: 'Khay: Tạm dừng Auto', trayQuit: 'Khay: Thoát hẳn',
+};
+function lockApply() {
+  document.body.classList.toggle('locked', !!(S.lock.active && S.lock.locked));
+  document.querySelectorAll('body > *:not(#lockScr):not(#toast):not(#authDlg)').forEach(e => { if (S.lock.locked && S.lock.active) e.setAttribute('inert', ''); else e.removeAttribute('inert'); });
+  $('#lockBtn').classList.toggle('on', !!S.lock.active);
+  if (S.lock.active && S.lock.locked) { $('#lkMsg').textContent = ''; }
+}
+function lockRenderCfg() {
+  const c = S.lock.cfg; if (!c) return;
+  $('#lkOn').checked = !!c.cfg.enabled; $('#lkOn').disabled = !c.supported || c.env;
+  $('#lkStart').checked = !!c.cfg.onStart; $('#lkTray').checked = !!c.cfg.onTray; $('#lkWin').checked = !!c.cfg.onWinLock;
+  $('#lkIdleOn').checked = !!c.cfg.idleEnabled; $('#lkIdle').value = String(c.cfg.idleMin); $('#lkGrace').value = String(c.cfg.graceMin); if (!$('#lkGrace').value) $('#lkGrace').value = '30';
+  document.querySelectorAll('input[name="lkMode"]').forEach(r => r.checked = r.value === (c.cfg.mode || 'device'));
+  $('#lkNewPw').value = ''; $('#lkNewPw2').value = ''; $('#lkClearPw').checked = false;
+  $('#lkPwState').textContent = c.cfg.hasAppPassword ? 'Đã đặt mật khẩu app. Nhập mật khẩu mới ở trên nếu muốn đổi. Quên mật khẩu: bấm "Quên mật khẩu?" ở hộp xác thực (xác nhận bằng PIN máy).' : 'Chưa đặt mật khẩu app.';
+  $('#lkEnv').textContent = c.env ? 'đang tắt bởi GITLABMR_NOLOCK' : '';
+  $('#lkInfo').textContent = !c.supported ? 'Hệ điều hành này chưa hỗ trợ.' : c.mac ? 'macOS: Touch ID / Apple Watch / mật khẩu máy (cần tài khoản admin). Mac không có Face ID.'
+    : c.hello ? 'Windows Hello sẵn sàng: khuôn mặt, vân tay hoặc PIN; có nút dự phòng dùng mật khẩu Windows.' : 'Chưa cài Windows Hello trên máy này: app sẽ hỏi mật khẩu Windows. (' + (c.detail || '') + ')';
+  const row = id => `<label><input type="checkbox" class="chk" data-lk="${id}"${c.cfg.actions[id] ? ' checked' : ''}> ${esc(LK_LABEL[id] || id)}</label>`;
+  $('#lkT1').innerHTML = c.tier1.map(row).join(''); $('#lkT2').innerHTML = c.tier2.map(row).join('');
+}
+function lockPayload() {
+  const actions = {}; document.querySelectorAll('#lockDlg [data-lk]').forEach(e => actions[e.dataset.lk] = e.checked);
+  return { enabled: $('#lkOn').checked, onStart: $('#lkStart').checked, onTray: $('#lkTray').checked, onWinLock: $('#lkWin').checked,
+    idleEnabled: $('#lkIdleOn').checked, idleMin: +$('#lkIdle').value, graceMin: +$('#lkGrace').value, actions,
+    mode: document.querySelector('input[name="lkMode"]:checked')?.value || 'device', newPassword: $('#lkNewPw').value, clearPassword: $('#lkClearPw').checked };
+}
+$('#lockBtn').onclick = () => { $('#lkTestMsg').textContent = ''; lockRenderCfg(); $('#lockDlg').hidden = false; };
+function lkPreset(strict) {
+  const on = new Set(['autoReal', 'secrets', 'lockcfg']);
+  document.querySelectorAll('#lockDlg [data-lk]').forEach(e => { e.checked = strict || on.has(e.dataset.lk); });
+  $('#lkGrace').value = strict ? '30' : '1440';
+}
+$('#lkLite').onclick = () => lkPreset(false);
+$('#lkStrict').onclick = () => lkPreset(true);
+$('#lkClose').onclick = () => { $('#lockDlg').hidden = true; };
+$('#lkSave').onclick = () => {
+  if ($('#lkNewPw').value !== $('#lkNewPw2').value) return toast('Hai ô mật khẩu mới không giống nhau', true);
+  send('lockSave', lockPayload());
+};
+$('#lkTest').onclick = () => { $('#lkTestMsg').textContent = 'Đang chờ xác thực…'; send('lockTest'); };
+$('#auOk').onclick = () => { if (S.auth) send('authReply', { id: S.auth, pwd: $('#auPwd').value }); };
+$('#auPwd').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('#auOk').click(); } });
+$('#auCancel').onclick = () => { if (S.auth) send('authReply', { id: S.auth, cancel: true }); };
+$('#auDevice').onclick = () => { if (S.auth) send('authReply', { id: S.auth, device: true }); };
+$('#auForgot').onclick = e => { e.preventDefault(); if (S.auth) send('authReply', { id: S.auth, forgot: true }); };
+$('#lkUnlock').onclick = () => { $('#lkMsg').textContent = ''; send('unlock'); };
+$('#lkPwd').onclick = () => { $('#lkMsg').textContent = ''; send('unlock', { pwd: true }); };
+/* Không thao tác N phút thì khoá (bộ đếm ở giao diện; chuột / bàn phím / cuộn đều tính là thao tác) */
+let lkLast = Date.now();
+for (const ev of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => { lkLast = Date.now(); }, { passive: true, capture: true });
+setInterval(() => { if (S.lock.active && !S.lock.locked && S.lock.idleOn && Date.now() - lkLast > S.lock.idleMin * 60000) send('lockNow'); }, 15000);
 const H = {
   init(d) {
     S.history = d.branches || [];
@@ -1552,6 +1725,27 @@ const H = {
     b.title = `Tải lại branch gợi ý (của các repo đang tick) — lần tải trước: ${ago(d.at) || '?'}, ${S.remote.length} branch / ${S.remoteTotal} project`;
     if (b.classList.contains('spinning')) toast(`Đã tải ${S.remote.length} branch từ ${S.remoteTotal} project`);
     b.classList.remove('spinning');
+  },
+  lock(d) {
+    $('#lkPwd').hidden = d.mode === 'app';   // chế độ chỉ mật khẩu app: không có nút dùng mật khẩu máy
+    S.lock.active = !!d.active; S.lock.locked = !!d.locked; S.lock.idleOn = !!d.idleOn; S.lock.idleMin = d.idleMin || 15;
+    if (!d.locked) lkLast = Date.now();
+    lockApply();
+    if (d.locked && d.prompt) send('unlock');   // mở app / mở lại từ khay: hiện hộp xác thực luôn
+  },
+  authPrompt(d) {
+    S.auth = d.id; $('#auReason').textContent = d.reason || ''; $('#auPwd').value = ''; $('#auErr').textContent = '';
+    $('#auDevice').hidden = !d.allowDevice; $('#auForgot').hidden = !d.canForgot; $('#authDlg').hidden = false;
+    setTimeout(() => $('#auPwd').focus(), 60);
+  },
+  authError(d) { if (d.id === S.auth) { $('#auErr').textContent = d.text; $('#auPwd').value = ''; $('#auPwd').focus(); } },
+  authDone(d) { if (d.id === S.auth) { $('#authDlg').hidden = true; S.auth = null; } },
+  unlockResult(d) { if (!d.ok) $('#lkMsg').textContent = d.text || 'Chưa mở khoá được'; },
+  lockCfg(d) { S.lock.cfg = d; if (!$('#lockDlg').hidden) lockRenderCfg(); },
+  lockTestResult(d) { $('#lkTestMsg').textContent = (d.ok ? '✓ ' : '✗ ') + d.text; },
+  lockDenied(d) {
+    toast('Cần xác thực để thực hiện thao tác này', true);
+    S.autoSaving = false;
   },
   proxyProfiles(d) {
     PX.profiles = d.items || []; $('#btnProxy').hidden = !PX.profiles.length;
@@ -2087,9 +2281,31 @@ $('#btnPipes').onclick = () => {
 };
 $('#pipeClose').onclick = () => { $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); };
 $('#pipeRun').onclick = pipeRunNew;
+$('#pipeImport').onclick = () => {
+  if (!S.connected) return toast('Kết nối trước đã', true);
+  const ref = $('#pipeRef').value.trim();
+  if (!ref) { $('#pipeRef').focus(); return toast('Enter a branch', true); }
+  const list = chosen();
+  if (!list.length) return toast('Tick repos first', true);
+  S.pgOpen = {};
+  send('pipeImport', { ref, days: +$('#pipeDays').value || 14, ids: list.map(p => p.id) });
+};
 $('#pipeRef').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pipeRunNew(); } });
 $('#pipeClear').onclick = () => send('pipeClear');
+$('#pipeRefresh').onclick = () => send('pipeRefresh', { scope: 'all' });
+$('#pipeBody').addEventListener('change', e => {
+  if (!e.target.matches('.rr-only')) return;
+  const id = e.target.closest('.rrbar').dataset.r; (S.rr[id] ||= {}).only = e.target.checked;
+});
 $('#pipeBody').addEventListener('click', e => {
+  const chip = e.target.closest('.rrchip');
+  if (chip) { const id = chip.closest('.rrbar').dataset.r, c = (S.rr[id] ||= {}); c.stage = c.stage === chip.dataset.stage ? '' : chip.dataset.stage; return renderPipes(); }
+  const go = e.target.closest('.rr-go');
+  if (go) return rrAsk(go.closest('.rrbar').dataset.r);
+  const rf = e.target.closest('[data-act="refresh"],[data-act="refreshRound"]');
+  if (rf) { e.preventDefault(); e.stopPropagation(); return send('pipeRefresh', rf.dataset.act === 'refresh' ? { scope: 'item', round: rf.dataset.r, id: +rf.dataset.id } : { scope: 'round', round: rf.dataset.r }); }
+  const one = e.target.closest('[data-act="rerun"]');
+  if (one) { e.stopPropagation(); return rrAsk(one.dataset.r, [+one.dataset.id]); }
   const b = e.target.closest('[data-act],[data-url]');
   if (b) {
     e.preventDefault(); e.stopPropagation();

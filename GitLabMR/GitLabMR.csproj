@@ -3,11 +3,13 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
+    <!-- Windows: cần projection WinRT để gọi Windows Hello (UserConsentVerifier); macOS giữ net8.0 -->
+    <TargetFramework Condition="$([MSBuild]::IsOSPlatform('Windows'))">net8.0-windows10.0.19041.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GitLabMR</AssemblyName>
     <RootNamespace>GitLabMR</RootNamespace>
-    <Version>1.9.28</Version>
+    <Version>1.9.29</Version>
     <ApplicationIcon>assets/icon.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -17,6 +19,8 @@
     <!-- Photino: cá»­a sá»• webview Ä‘a ná»n táº£ng (Windows = WebView2, macOS = WKWebView) -->
     <PackageReference Include="Photino.NET" Version="3.2.3" />
     <PackageReference Include="Velopack" Version="1.2.161" />
+    <!-- Nghe sự kiện Windows khoá màn hình / ngủ để khoá app -->
+    <PackageReference Include="Microsoft.Win32.SystemEvents" Version="8.0.0" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />
   </ItemGroup>
 
   <ItemGroup>

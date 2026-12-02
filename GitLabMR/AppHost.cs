@@ -149,10 +149,15 @@ public sealed partial class AppHost
 
         try
         {
-            switch ((string?)m["type"])
+            var mtype = (string?)m["type"];
+            // Khoá app: thao tác nhạy cảm phải qua xác thực của máy (xem AppLock.cs)
+            if (mtype != null && mtype is not "ready" && !await GateAsync(mtype, m)) return;
+            if (mtype is "unlock" or "lockNow" or "lockTest" or "lockSave" or "authReply") { await LockMessageAsync(mtype, m); return; }
+            switch (mtype)
             {
                 case "ready":
                     _ready = true;
+                    InitLock();
                     SendInit();
                     Send(new { type = "appVersion", version = _updater.CurrentVersion });
                     _updater.Resend();
@@ -191,6 +196,15 @@ public sealed partial class AppHost
                     break;
                 case "pipeRetry":
                     PipeRetry(m);
+                    break;
+                case "pipeRefresh":
+                    PipeRefresh(m);
+                    break;
+                case "pipeImport":
+                    PipeImport(m);
+                    break;
+                case "pipeRerun":
+                    PipeRerun(m);
                     break;
                 case "pipeCancel":
                     await PipeCancelAsync(m);
@@ -787,7 +801,7 @@ public sealed partial class AppHost
         }).ToList();
 
         var results = await Task.WhenAll(tasks);
-        if (!dryRun && !branchMode && glab != null) WatchUiPipelines(glab, targets.Zip(results).ToList(), $"{(opts.Merge ? "Tạo & merge" : "Tạo MR")} {source} → {target}");
+        if (!dryRun && !branchMode && glab != null) WatchUiPipelines(glab, targets.Zip(results).ToList(), $"{(opts.Merge ? "Merge" : "MR")} {source} → {target}");
         var counts = results.GroupBy(x => x.Outcome).ToDictionary(g => g.Key.ToString(), g => g.Count());
         Send(new { type = "done", dryRun, counts });
         Log($"── Xong {results.Length} project: " +
