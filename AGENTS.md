@@ -1,0 +1,48 @@
+# GitLabMR – hướng dẫn cho agent
+
+Công cụ desktop (.NET 8 + Photino, giao diện là 1 file `GitLabMR/ui.html` nhúng vào exe) giúp: tạo / merge MR GitLab hàng loạt, tạo branch hàng loạt, và **Auto flow** cho Gerrit (tab Gerrit → ⚡ Auto).
+Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macOS chỉ chip M (osx-arm64).
+
+## Cấu trúc (thư mục `GitLabMR/`)
+| File | Việc |
+|---|---|
+| `Program.cs` | Khởi động, single-instance (mutex), tray, đóng ✕ = ẩn xuống khay |
+| `AppHost.cs` | Cầu nối UI ↔ C#: `switch` nhận message (`run`, `autoSave`, `proxyPush`, `pipeRun`…), `Send(...)` gửi lên UI |
+| `AppConfig.cs` | Cấu hình `%APPDATA%\GitLabMR\config.json` (`Workspace`, `AutoFlow`, `ProxyProfile`, `ArgoMap`). Token lưu mã hoá (DPAPI / Keychain) |
+| `AutoRunner.cs` | Auto: vòng Gerrit (+2 & submit, resolve comment, −2/+1…) + vòng GitLab (tạo/merge MR, theo dõi pipeline), thông báo Zalo (`AlertAsync` / `NotifyAsync` / `ChannelsAsync`) |
+| `GerritClient.cs`, `GitLabClient.cs`, `GerritReview.cs`, `MrWorkflow.cs` | API client + luồng tạo/merge MR |
+| `ConflictFixer.cs` | Auto-fix conflict bằng Claude Code CLI (chỉ cho branch đích `testing2`) |
+| `ZaloBot.cs`, `Zalo.cs` | Zalo Bot: gửi tin, nghe lệnh (`<branch> <OTP>`, `merge …`), bot "đanh đá" |
+| `XlsxGuard.cs` | −2 change có file Excel sinh bằng code (tránh Black Duck) |
+| `ArgoClient.cs`, `ArgoWatch.cs` | Argo CD (chỉ đọc): theo dõi deploy sau pipeline pass + canh pod liên tục |
+| `UiPipes.cs` | Panel **Pipeline**: gom theo "lượt", poll 5 giây, song song, lưu `%APPDATA%\GitLabMR\pipelines\<wsId>.json` |
+| `ProxyFlow.cs` | **Cập nhật proxy**: thả 1 file → Gerrit change → +2/Submit → chờ sync → merge GitLab → pipeline (chạy song song nhiều repo) |
+| `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |
+| `Updater.cs` | Tự cập nhật bằng Velopack (Windows + macOS đều qua feed GitHub Releases) |
+| `Platform.cs` | `Platform.AppData` (đọc env `APPDATA` khi có `GITLABMR_INSTANCE`, để test cô lập), mã hoá token |
+
+## Quy ước quan trọng
+- **Tiếng Việt** trong giao diện, log, commit. Giữ văn phong ngắn gọn.
+- `ui.html` là 1 file lớn: sửa xong **luôn** chạy `node --check` trên các `<script>` đã tách ra và mở exe 1 lần – 1 lỗi JS làm trắng cả app (v1.9.11 đã dính). Khi dùng Python sửa file, đọc/ghi `encoding='utf-8'`; script `.ps1` chỉ dùng ASCII.
+- Tin nhắn UI → C#: `send('tên', {...})` ↔ `case "tên":` trong `AppHost.OnMessage`; C# → UI: `Send(new { type = "tên", ... })` ↔ handler `H.tên(d)` trong `ui.html`.
+- Zalo Bot **không có API tag/mention**; mỗi `sendMessage` trừ hạn mức tháng. Tối đa 3 nơi nhận.
+- Panel Pipeline lưu theo tab **GitLab**; tab Gerrit hiện lại các lượt của tab GitLab đã chọn trong Auto.
+- Dò repo Gerrit ↔ GitLab: `AutoRunner.MapProject` (cùng đường dẫn, hoặc khác group đầu, hoặc thiếu group đầu); 0 hoặc nhiều repo khớp thì báo lỗi, không đoán.
+- Gerrit: Code-Review −2 dính qua các patchset; muốn gỡ phải vote 0. File xlsx tải về qua `Accept: text/plain`.
+- Không in token / mật khẩu ra chat hay log; không đọc `NuGet.Config` ra màn hình.
+
+## Build, chạy thử, release
+- Build debug: `dotnet build GitLabMR/GitLabMR.csproj -c Debug` (exe ở `GitLabMR/bin/Debug/net8.0/`).
+- Bản publish Windows: `.\build.ps1` → `publish\win-x64\GitLabMR.exe` (**không build được khi exe này đang chạy** – nhờ người dùng thoát hẳn app ở khay).
+- **Chạy bản thử không đụng dữ liệu thật**: đặt env `APPDATA=<thư mục riêng>`, `WEBVIEW2_USER_DATA_FOLDER`, `GITLABMR_INSTANCE=x`, `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9333`, copy `config.json` vào `<thư mục riêng>\GitLabMR` và **tắt Auto** (`"Enabled": false`), tắt Zalo / XlsxGuard nếu cần. Điều khiển UI qua CDP (cổng 9333). Chạy exe bằng `run_in_background` (PowerShell tool giết process con khi lệnh kết thúc).
+- Chỉ dừng các process nằm trong `bin\Debug`, **không bao giờ** dừng exe `publish\` hay `%LOCALAPPDATA%\GitLabMR\current` của người dùng.
+- **Release**: nâng `<Version>` trong `GitLabMR/GitLabMR.csproj`, commit, `git tag vX.Y.Z`, `git push origin main vX.Y.Z`. GitHub Actions (`.github/workflows/build.yml`) **chỉ build khi push tag `v*`** (Windows + Mac chip M, Velopack) rồi tạo Release.
+  - Chỉ commit / push / tag khi người dùng bảo. Kiểm tra tag chưa tồn tại: `git ls-remote --tags origin vX.Y.Z` (phiên khác có thể đã dùng).
+  - API GitHub từ IP công ty hay bị giới hạn 60 lượt/giờ → xem trạng thái build bằng trình duyệt ở trang Actions.
+  - Máy macOS của GitHub hay thiếu, phải chờ lâu. `vpk` bản mac không cho dùng `--bundleId` cùng `--plist`.
+  - Máy người dùng không tự cập nhật ngay khi Release vừa lên (cache GitHub): đợi 1–2 phút.
+
+## Việc hay gặp
+- Thêm tuỳ chọn cho Auto: `AutoFlow` (AppConfig.cs) → `AutoView` + `SaveAuto` (AutoRunner.cs) → checkbox + `renderAuto` + `autoPayload` (ui.html).
+- Thêm 1 loại thông báo fail: gọi `AlertAsync(ws, title, text, url, tagAll: true)` nếu cần `@All` (tuỳ chọn `TagAllOnFail`).
+- Mọi thay đổi ghi file của người dùng (config, pipelines, auto/*.json) phải đi qua `Platform.AppData` để bản thử không đụng dữ liệu thật.

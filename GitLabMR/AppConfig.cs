@@ -74,6 +74,8 @@ public sealed class AutoFlow
     public bool NotifySuccess { get; set; }
     /// <summary>Merge xong theo dõi pipeline trên branch đích, build xong (pass / fail) thì báo.</summary>
     public bool NotifyPipeline { get; set; } = true;
+    /// <summary>CI/CD fail (pipeline fail, pod không lên…): thêm "@All" vào đầu tin báo Zalo. Bot Zalo không có API tag thật, chỉ chèn chữ.</summary>
+    public bool TagAllOnFail { get; set; } = true;
     /// <summary>Còn comment chưa resolve (viết trước lúc reviewer +1) thì tự trả lời "Done", resolve rồi submit.</summary>
     public bool AutoResolve { get; set; } = true;
     /// <summary>Reviewer cho −2 mà lý do có từ khoá (vd IgnoreQueryFilter) trên change của dev: app tự +1.</summary>

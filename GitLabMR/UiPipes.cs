@@ -43,7 +43,7 @@ public sealed partial class AppHost
     }
 
     private const int MaxRounds = 12;
-    private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(8), UiPipeMax = TimeSpan.FromHours(3);
+    private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(5), UiPipeMax = TimeSpan.FromHours(3);
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
     /// <summary>Merge xong quá chừng này chưa thấy pipeline trên branch đích thì thôi chờ.</summary>
     private static readonly TimeSpan NoPipeAfterMerge = TimeSpan.FromMinutes(10);
@@ -121,6 +121,7 @@ public sealed partial class AppHost
         SavePipes(ws.Id);
         SendPipes(ws.Id);
         StartPipeLoop();
+        WakePipes(); // vòng theo dõi đang ngủ (không có pipeline nào chạy): gọi dậy ngay, không đợi tới 5 phút
     }
 
     private void WakePipes()
@@ -274,21 +275,29 @@ public sealed partial class AppHost
                     busy = true;
                     var gl = PipeGl(ws);
                     if (gl == null) continue;
-                    foreach (var it in live)
+                    // Hỏi GitLab song song (mỗi repo ~4–5 request): lần lượt thì nhiều repo mất cả chục giây mỗi vòng
+                    using var gate = new SemaphoreSlim(5);
+                    try
                     {
-                        try { await UpdateItemAsync(gl, it, _life.Token); }
-                        catch (OperationCanceledException) { return; }
-                        catch (Exception ex)
+                        await Task.WhenAll(live.Select(async it =>
                         {
-                            lock (_rounds)
+                            await gate.WaitAsync(_life.Token);
+                            try { await UpdateItemAsync(gl, it, _life.Token); }
+                            catch (OperationCanceledException) { throw; }
+                            catch (Exception ex)
                             {
-                                it.Text = "Không đọc được pipeline: " + Describe(ex);
-                                // MR / pipeline không còn (404): dừng theo dõi dòng này
-                                if (ex is GitLabException { Status: System.Net.HttpStatusCode.NotFound }) { it.Status = "error"; it.Final = true; }
+                                lock (_rounds)
+                                {
+                                    it.Text = "Không đọc được pipeline: " + Describe(ex);
+                                    // MR / pipeline không còn (404): dừng theo dõi dòng này
+                                    if (ex is GitLabException { Status: System.Net.HttpStatusCode.NotFound }) { it.Status = "error"; it.Final = true; }
+                                }
                             }
-                        }
-                        if (DateTime.Now - it.Since > UiPipeMax) lock (_rounds) it.Final = true;
+                            finally { gate.Release(); }
+                            if (DateTime.Now - it.Since > UiPipeMax) lock (_rounds) it.Final = true;
+                        }));
                     }
+                    catch (OperationCanceledException) { return; }
                     SavePipes(ws.Id);
                     SendPipes(ws.Id);
                 }

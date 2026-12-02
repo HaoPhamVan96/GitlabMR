@@ -623,6 +623,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
       <div class="opts">
         <div class="oh">Báo những gì</div>
         <label class="mini" title="Merge xong app theo dõi pipeline trên branch đích, build xong (pass / fail) thì nhắn"><input id="aPipe" type="checkbox" class="chk"> Kết quả pipeline sau khi merge (build xong thì nhắn)</label>
+        <label class="mini" title="Pipeline fail / pod không lên: thêm chữ @All vào đầu tin Zalo. Lưu ý: bot Zalo chưa có API tag thật nên có thể không đẩy thông báo nhắc tên cho từng người."><input id="aTagAll" type="checkbox" class="chk"> CI/CD fail: thêm @All vào đầu tin báo</label>
         <label class="mini"><input id="aOk" type="checkbox" class="chk"> Cả khi thành công (mặc định chỉ báo conflict / lỗi / việc đang chờ)</label>
       </div>
     </div>
@@ -774,7 +775,7 @@ function renderAuto(a) {
   $('#aRev').value = a.reviewers || ''; $('#aOwn').value = a.owners || ''; $('#aBranch').value = a.branch || '';
   $('#aInt').value = a.interval || 60;
   $('#aSrc').value = a.gitlabSource || '{branch}'; $('#aTgt').value = a.gitlabTarget || '';
-  $('#aMerge').checked = a.gitlabMerge ?? true; $('#aOk').checked = !!a.notifySuccess; $('#aPipe').checked = a.notifyPipeline ?? true; $('#aResolve').checked = a.autoResolve ?? true; $('#aP1').checked = a.plusOneOnVeto ?? true; $('#aP1Kw').value = a.plusOneKeyword || 'IgnoreQueryFilter'; $('#aXlsx').checked = a.xlsxGuard ?? true; $('#aXlsxRepos').value = a.xlsxRepos || ''; xlSelRender();
+  $('#aMerge').checked = a.gitlabMerge ?? true; $('#aOk').checked = !!a.notifySuccess; $('#aPipe').checked = a.notifyPipeline ?? true; $('#aTagAll').checked = a.tagAllOnFail ?? true; $('#aResolve').checked = a.autoResolve ?? true; $('#aP1').checked = a.plusOneOnVeto ?? true; $('#aP1Kw').value = a.plusOneKeyword || 'IgnoreQueryFilter'; $('#aXlsx').checked = a.xlsxGuard ?? true; $('#aXlsxRepos').value = a.xlsxRepos || ''; xlSelRender();
   $('#aFix').checked = !!a.conflictFix; $('#aFixBr').value = a.conflictBranch || '{branch}_fix_conflict'; $('#aClaude').value = a.claudePath || ''; $('#aModel').value = a.claudeModel || '';
   S.pxg = pxgFrom(a.proxyList || [], a.gitlabTarget); pxgRender();
   $('#argOn').checked = !!a.argoWatch; $('#argUrl').value = a.argoUrl || ''; $('#argUser').value = a.argoUser || ''; $('#argSsl').checked = !!a.argoSsl;
@@ -802,7 +803,7 @@ function autoPayload() {
     enabled: $('#aOn').checked, dryRun: $('#aDry').checked, interval: +$('#aInt').value || 60,
     branch: $('#aBranch').value.trim(), reviewers: $('#aRev').value, owners: $('#aOwn').value,
     gitlabWs: $('#aGl').value, gitlabSource: $('#aSrc').value.trim(), gitlabTarget: $('#aTgt').value.trim(),
-    gitlabMerge: $('#aMerge').checked, notifySuccess: $('#aOk').checked, notifyPipeline: $('#aPipe').checked, autoResolve: $('#aResolve').checked, plusOneOnVeto: $('#aP1').checked, plusOneKeyword: $('#aP1Kw').value.trim(), xlsxGuard: $('#aXlsx').checked, xlsxRepos: $('#aXlsxRepos').value,
+    gitlabMerge: $('#aMerge').checked, notifySuccess: $('#aOk').checked, notifyPipeline: $('#aPipe').checked, tagAllOnFail: $('#aTagAll').checked, autoResolve: $('#aResolve').checked, plusOneOnVeto: $('#aP1').checked, plusOneKeyword: $('#aP1Kw').value.trim(), xlsxGuard: $('#aXlsx').checked, xlsxRepos: $('#aXlsxRepos').value,
     conflictFix: $('#aFix').checked, conflictBranch: $('#aFixBr').value.trim(), claudePath: $('#aClaude').value.trim(), claudeModel: $('#aModel').value.trim(),
     ...zaloPayload(), clearZalo: $('#aZalo').value.trim() === '-', ...argoPayload(), proxyList: pxgFlat(),
   };

@@ -131,7 +131,7 @@ public sealed partial class AppHost
                 if (port.StartsWith('✗'))
                 {
                     if (DateTime.Now - w.Since <= wait) { w.LastState = "port " + port; return false; }
-                    await AlertAsync(ws, "Pod Ready nhưng không gọi được port", $"{head}\n{string.Join("\n", fresh.Select(PodLine))}\n{w.Url} → {port}", argo.AppUrl(w.App));
+                    await AlertAsync(ws, "Pod Ready nhưng không gọi được port", $"{head}\n{string.Join("\n", fresh.Select(PodLine))}\n{w.Url} → {port}", argo.AppUrl(w.App), tagAll: true);
                     return true;
                 }
             }
@@ -187,7 +187,7 @@ public sealed partial class AppHost
             catch (Exception ex) when (ex is not OperationCanceledException) { text.Append("\n(Không đọc được log: ").Append(Describe(ex)).Append(')'); }
         }
         if (tail != null) text.Append('\n').Append(tail);
-        await AlertAsync(ws, title, text.ToString(), argo.AppUrl(appName));
+        await AlertAsync(ws, title, text.ToString(), argo.AppUrl(appName), tagAll: true);
     }
 
     // ---------------------------------------------------------------- canh liên tục (cả khi người khác merge tay)

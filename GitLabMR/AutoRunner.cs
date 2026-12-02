@@ -208,7 +208,7 @@ public sealed partial class AppHost
             reviewers = string.Join(", ", f.Reviewers), owners = string.Join(", ", f.Owners),
             gitlabWs = f.GitLabWs ?? "", gitlabSource = f.GitLabSource, gitlabTarget = f.GitLabTarget ?? "",
             gitlabMerge = f.GitLabMerge, notifySuccess = f.NotifySuccess,
-            hasZalo = f.ZaloToken != null, zaloChats = f.ChatList, notifyPipeline = f.NotifyPipeline, autoResolve = f.AutoResolve, plusOneOnVeto = f.PlusOneOnVeto, plusOneKeyword = f.PlusOneKeyword, sassyBot = f.SassyBot, xlsxGuard = f.XlsxGuard, xlsxRepos = string.Join(", ", f.XlsxRepos),
+            hasZalo = f.ZaloToken != null, zaloChats = f.ChatList, notifyPipeline = f.NotifyPipeline, tagAllOnFail = f.TagAllOnFail, autoResolve = f.AutoResolve, plusOneOnVeto = f.PlusOneOnVeto, plusOneKeyword = f.PlusOneKeyword, sassyBot = f.SassyBot, xlsxGuard = f.XlsxGuard, xlsxRepos = string.Join(", ", f.XlsxRepos),
             conflictFix = f.ConflictFix, conflictBranch = f.ConflictBranch, claudePath = f.ClaudePath ?? "", claudeModel = f.ClaudeModel ?? "",
             argoWatch = f.ArgoWatch, argoUrl = f.ArgoUrl ?? "", argoUser = f.ArgoUser ?? "", hasArgo = f.ArgoSecret != null, argoSsl = f.ArgoIgnoreSsl, argoApps = ArgoAppsText(f.ArgoApps), argoWait = f.ArgoWaitMin, argoMonitor = f.ArgoMonitor, proxyList = f.Proxies,
             running = a.Loop != null, elsewhere = f.Enabled && a.Loop == null && _autoLock == null, lastRun = a.LastRun, text = a.LastText + (a.GlText.Length > 0 ? ", " + a.GlText : ""), error = a.LastError, jobs = a.Jobs.Count,
@@ -237,6 +237,7 @@ public sealed partial class AppHost
         f.GitLabMerge = Bool(m, "gitlabMerge");
         f.NotifySuccess = Bool(m, "notifySuccess");
         f.NotifyPipeline = Bool(m, "notifyPipeline");
+        if (m["tagAllOnFail"] != null) f.TagAllOnFail = Bool(m, "tagAllOnFail");
         f.AutoResolve = Bool(m, "autoResolve");
         f.PlusOneOnVeto = Bool(m, "plusOneOnVeto");
         f.SassyBot = Bool(m, "sassyBot");
@@ -908,7 +909,7 @@ public sealed partial class AppHost
                         {
                             a.Pipes.Remove(w);
                             await AlertAsync(ws, $"Pipeline MR {mr.HeadPipeline.Status} – chưa merge",
-                                $"{w.Label}\nGerrit {w.Changes}\nAuto-merge sẽ không chạy cho tới khi pipeline pass.", mr.HeadPipeline.WebUrl);
+                                $"{w.Label}\nGerrit {w.Changes}\nAuto-merge sẽ không chạy cho tới khi pipeline pass.", mr.HeadPipeline.WebUrl, tagAll: true);
                         }
                         else if (DateTime.Now - w.Since > PipeWait) a.Pipes.Remove(w);
                         continue;
@@ -948,7 +949,7 @@ public sealed partial class AppHost
                     if (!AddDeployWatches(ws, a, p, pl, w.Label))
                         await NotifyAsync(ws, "Pipeline pass – build xong", text, pl.WebUrl);
                 }
-                else await AlertAsync(ws, $"Pipeline {pl.Status} – cần xem", text, pl.WebUrl);
+                else await AlertAsync(ws, $"Pipeline {pl.Status} – cần xem", text, pl.WebUrl, tagAll: true);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -960,11 +961,12 @@ public sealed partial class AppHost
     }
 
     // ================================================================ thông báo
-    private Task AlertAsync(Workspace ws, string title, string text, string? url)
+    /// <summary>tagAll: lỗi CI/CD (pipeline fail, pod không lên…) → thêm "@All" đầu tin Zalo nếu bật trong cấu hình.</summary>
+    private Task AlertAsync(Workspace ws, string title, string text, string? url, bool tagAll = false)
     {
         Log($"[Auto {ws.Name}] {title}: {text.Replace('\n', ' ')} {url}", LogKind.Error);
         Send(new { type = "toast", text = $"Auto: {title}", err = true });
-        return ChannelsAsync(ws, title, text, url, true);
+        return ChannelsAsync(ws, title, text, url, true, tagAll: tagAll);
     }
 
     /// <summary>Thông báo không phải lỗi: ✅ xong, ⏳ (pending) đã submit nhưng GitLab chưa merge xong.</summary>
@@ -972,7 +974,7 @@ public sealed partial class AppHost
         ChannelsAsync(ws, title, text, url, false, pending ? "⏳" : null);
 
     /// <summary>Gửi tới kênh đã cấu hình (Zalo Bot). Lỗi gửi chỉ ghi nhật ký.</summary>
-    private async Task ChannelsAsync(Workspace ws, string title, string text, string? url, bool error, string? icon = null)
+    private async Task ChannelsAsync(Workspace ws, string title, string text, string? url, bool error, string? icon = null, bool tagAll = false)
     {
         var f = ws.Auto;
         if (f == null) return;
@@ -981,6 +983,7 @@ public sealed partial class AppHost
         var zalo = f.ZaloToken == null ? null : Platform.UnprotectToken(ws.ZaloKey, f.ZaloToken);
         if (string.IsNullOrEmpty(zalo)) return;
         var msg = $"{head} · {ws.Name}\n{text}" + (url != null ? $"\n{url}" : "");
+        if (tagAll && f.TagAllOnFail) msg = "@All " + msg;
         foreach (var c in f.ChatList)
         {
             try { await Zalo.SendAsync(zalo, c.Id, msg, _life.Token); }
