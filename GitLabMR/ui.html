@@ -228,6 +228,19 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .sum .st{max-width:none}
 .badge{display:inline-grid;place-items:center;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--err);color:#fff;font-size:10px;font-weight:700}
 
+.schedbar{border-top:1px solid var(--line);padding:4px 14px;font-size:12.5px}
+.schedbar .sr{display:flex;align-items:center;gap:10px;height:30px}
+.schedbar .sr .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.schedbar .sr .s{color:var(--faint);white-space:nowrap}
+.schedbar .sr .s.late{color:var(--err)}
+#schedPop{position:fixed;right:14px;bottom:54px;width:290px;padding:12px;z-index:20;box-shadow:var(--pop)}
+#schedPop .sp-h{font-weight:600;margin-bottom:2px}
+#schedPop .sp-i{color:var(--faint);font-size:12px;margin-bottom:8px;word-break:break-all}
+#schedPop .sp-r{display:flex;gap:8px}
+#schedPop .sp-r .in{flex:1}
+#schedPop .sp-e{color:var(--err);font-size:12px;min-height:16px;margin-top:4px}
+#schedPop .sp-l{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:2px 0 10px}
+#schedPop .btn{width:100%;justify-content:center}
 .logp{position:fixed;left:14px;right:14px;bottom:54px;height:42%;z-index:15;display:flex;flex-direction:column;box-shadow:var(--pop)}
 .logp .hd{display:flex;align-items:center;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-weight:600}
 .logp .hd .icon{margin-left:auto;width:26px;height:26px}
@@ -471,6 +484,7 @@ body.locked .toast{z-index:1100}
   <div id="rows" class="rows"><div class="empty">Nhập URL group và token rồi bấm <b>&nbsp;Kết nối</b></div></div>
 </main>
 
+<div id="schedBar" class="schedbar" hidden></div>
 <footer class="foot">
   <button id="btnLog" class="icon" title="Nhật ký"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
   <span id="logBadge" class="badge" hidden></span>
@@ -480,8 +494,17 @@ body.locked .toast{z-index:1100}
   <div id="sum" class="sum"></div>
   <button id="btnStop" class="btn danger" hidden>Dừng</button>
   <button id="btnCheck" class="btn">Kiểm tra</button>
+  <button id="btnSched" class="btn" hidden title="Hẹn giờ: tự tạo MR và merge cho các repo đã tick vào ngày giờ chọn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hẹn giờ</button>
   <button id="btnRun" class="btn primary">Tạo MR</button>
 </footer>
+<div id="schedPop" class="card" hidden>
+  <div class="sp-h">Hẹn giờ merge</div>
+  <div id="spInfo" class="sp-i"></div>
+  <div class="sp-r"><input id="spDate" type="date" class="in"><input id="spTime" type="time" class="in" style="flex:0 0 100px"></div>
+  <div id="spErr" class="sp-e"></div>
+  <label class="sp-l"><input id="spRemind" type="checkbox" class="chk" checked> Nhắc Zalo trước 5 phút</label>
+  <button id="spOk" class="btn primary">Hẹn merge</button>
+</div>
 
 <div id="logp" class="card logp" hidden>
   <div class="hd">Nhật ký<button id="logClear" class="icon" title="Xoá"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button id="logClose" class="icon" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
@@ -1063,6 +1086,7 @@ function flushSel() {
   if (S.connected) send('selection', { paths: S.projects.filter(p => S.sel.has(p.id)).map(p => p.path) });
 }
 function runLabel() {
+  $('#btnSched').hidden = review() || S.mode === 'branch' || S.kind !== 'gitlab';
   if (review()) {
     const k = chosenChanges().length;
     $('#btnRun').textContent = 'Submit' + (k ? ` (${k})` : '');
@@ -1665,7 +1689,67 @@ $('#lkPwd').onclick = () => { $('#lkMsg').textContent = ''; send('unlock', { pwd
 let lkLast = Date.now();
 for (const ev of ['mousemove', 'mousedown', 'keydown', 'wheel', 'touchstart']) document.addEventListener(ev, () => { lkLast = Date.now(); }, { passive: true, capture: true });
 setInterval(() => { if (S.lock.active && !S.lock.locked && S.lock.idleOn && Date.now() - lkLast > S.lock.idleMin * 60000) send('lockNow'); }, 15000);
+/* ---------- Hẹn giờ merge */
+S.sched = [];
+const p2 = n => String(n).padStart(2, '0');
+const dstr = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+const hhmm = d => `${p2(d.getHours())}:${p2(d.getMinutes())}`;
+function schedLbl(ms) {
+  const d = new Date(ms), t = new Date();
+  const day = dstr(d) === dstr(t) ? 'Hôm nay' : dstr(d) === dstr(new Date(t.getTime() + 864e5)) ? 'Mai' : `${p2(d.getDate())}/${p2(d.getMonth() + 1)}`;
+  return `${day} ${hhmm(d)}`;
+}
+function fmtLeft(ms) {
+  const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60);
+  return h ? `${h} giờ ${m} phút` : m ? `${m} phút` : `${s} giây`;
+}
+function renderSched() {
+  const now = Date.now();
+  const list = (S.sched || []).filter(j => j.wsId === S.wsActive && (j.status !== 'done' || now - j.at < 2 * 3600e3));
+  const bar = $('#schedBar');
+  bar.hidden = !list.length;
+  bar.innerHTML = list.map(j => {
+    const pair = `${esc(j.source)} → ${esc(j.target)}`;
+    const st = j.status === 'wait' ? `<span class="s" data-cd="${j.at}">còn ${fmtLeft(j.at - now)}</span>`
+      : j.status === 'running' ? '<span class="s">Đang merge…</span>'
+      : j.status === 'late' ? '<span class="s late">Đã quá giờ lúc app tắt</span>'
+      : `<span class="s">${esc(j.text || 'Xong')}</span>`;
+    const btns = j.status === 'wait' ? `<button class="btn sm" data-sa="run" data-id="${j.id}">Chạy ngay</button><button class="btn sm" data-sa="del" data-id="${j.id}">Huỷ</button>`
+      : j.status === 'late' ? `<button class="btn sm primary" data-sa="run" data-id="${j.id}">Merge luôn</button><button class="btn sm" data-sa="del" data-id="${j.id}">Huỷ</button>` : '';
+    return `<div class="sr"><span class="t" title="${esc((j.paths || []).join(', '))}">⏰ <b>${schedLbl(j.at)}</b> · ${j.n} repo · ${pair}</span>${st}${btns}</div>`;
+  }).join('');
+}
+setInterval(() => document.querySelectorAll('#schedBar [data-cd]').forEach(e => { e.textContent = 'còn ' + fmtLeft(+e.dataset.cd - Date.now()); }), 1000);
+$('#schedBar').addEventListener('click', e => {
+  const b = e.target.closest('[data-sa]'); if (!b) return;
+  send(b.dataset.sa === 'run' ? 'schedRun' : 'schedCancel', { id: b.dataset.id });
+});
+$('#btnSched').onclick = () => {
+  const pop = $('#schedPop');
+  if (!pop.hidden) { pop.hidden = true; return; }
+  if (!S.connected) return toast('Kết nối trước đã', true);
+  const o = opts(), list = chosen();
+  if (!o.source || !o.target) return toast('Nhập branch nguồn và đích', true);
+  if (o.source === o.target) return toast('Branch nguồn và đích phải khác nhau', true);
+  if (!list.length) return toast('Chưa chọn project nào', true);
+  const d = new Date(Date.now() + 3600e3);
+  $('#spDate').value = dstr(d); $('#spTime').value = hhmm(d); $('#spErr').textContent = '';
+  $('#spInfo').textContent = `Tạo MR và merge ${list.length} repo: ${o.source} → ${o.target}`;
+  pop.hidden = false;
+};
+$('#spOk').onclick = () => {
+  const v = $('#spDate').value, t = $('#spTime').value;
+  if (!v || !t) { $('#spErr').textContent = 'Chọn đủ ngày và giờ.'; return; }
+  const at = new Date(`${v}T${t}`).getTime();
+  if (!(at > Date.now() + 30000)) { $('#spErr').textContent = 'Giờ này đã qua, chọn lại.'; return; }
+  const o = opts(), list = chosen();
+  $('#schedPop').hidden = true;
+  send('schedAdd', { ...o, ids: list.map(p => p.id), at, remind: $('#spRemind').checked });
+};
+$('#spDate').oninput = $('#spTime').oninput = () => { $('#spErr').textContent = ''; };
+
 const H = {
+  sched(d) { S.sched = d.items || []; renderSched(); },
   init(d) {
     S.history = d.branches || [];
     fillBranches();
@@ -1689,7 +1773,7 @@ const H = {
   },
   wsInfo(d) {
     // Chuyển sang workspace khác: nạp cấu hình của nó, xoá danh sách đang hiện
-    S.wsActive = d.id; S.wsHasToken = !!d.hasToken;
+    S.wsActive = d.id; S.wsHasToken = !!d.hasToken; $('#schedPop').hidden = true; renderSched();
     S.connected = false; S.projects = []; S.sel = new Set(); S.st = {}; S.pipe = {}; S.pipeItems = {}; S.rounds = []; S.remote = []; S.remoteTotal = 0; S.hidden = 0;
     resetChanges();
     $('#wsName').value = d.name || ''; $('#url').value = (d.sources || []).join('\n'); $('#ssl').checked = !!d.ignoreSsl;
@@ -2248,7 +2332,7 @@ $('#btnCheck').onclick = () => run(true);
 $('#btnRun').onclick = () => run(false);
 $('#btnStop').onclick = () => send('stop');
 $('#mNo').onclick = () => $('#modal').hidden = true;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#schedPop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); } });
 
 $('#btnLog').onclick = () => {
   if (showPanel('#logp')) { S.errs = 0; $('#logBadge').hidden = true; $('#log').scrollTop = $('#log').scrollHeight; }

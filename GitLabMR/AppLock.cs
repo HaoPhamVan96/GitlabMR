@@ -250,6 +250,7 @@ public sealed partial class AppHost
         switch (type)
         {
             case "run": if (!Bool(m, "dryRun")) ids.Add("merge"); break;
+            case "schedAdd": case "schedRun": ids.Add("merge"); break;
             case "submitChanges": ids.Add("submit"); break;
             case "proxyPush": ids.Add("proxy"); break;
             case "pipeRun": case "pipeRerun": case "pipeCancel": case "pipeRetry": case "jobRetry": case "pipeRetryFailed": ids.Add("pipeline"); break;

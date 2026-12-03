@@ -152,11 +152,11 @@ public sealed partial class AppHost
 
     // ---------------------------------------------------------------- nguồn lượt
     /// <summary>Sau Tạo MR / Tạo &amp; merge: thêm lượt theo dõi pipeline của các MR (không dừng lượt trước).</summary>
-    private void WatchUiPipelines(GitLabClient gl, List<(GlProject P, MrResult R)> items, string title)
+    private void WatchUiPipelines(GitLabClient gl, List<(GlProject P, MrResult R)> items, string title, Workspace? ws = null)
     {
         var watch = items.Where(x => x.R.Url != null && x.R.Outcome is MrOutcome.Merged or MrOutcome.AutoMerge or MrOutcome.Created or MrOutcome.AlreadyOpen).ToList();
         if (watch.Count == 0) return;
-        AddRound(_ws, new PipeRound
+        AddRound(ws ?? _ws, new PipeRound
         {
             Title = title,
             Items = watch.Select(x => new PipeItem

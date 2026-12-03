@@ -166,6 +166,17 @@ public sealed partial class AppHost
                     StartAllAuto();
                     StartPipeLoop();
                     SendProxyProfiles();
+                    SendSched(true);
+                    StartSchedLoop();
+                    break;
+                case "schedAdd":
+                    await SchedAddAsync(m);
+                    break;
+                case "schedCancel":
+                    SchedCancel(m);
+                    break;
+                case "schedRun":
+                    _ = Task.Run(() => RunScheduleAsync(Str(m, "id")));
                     break;
                 case "autoSave":
                     SaveAuto(m);
