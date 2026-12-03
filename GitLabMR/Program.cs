@@ -39,6 +39,9 @@ internal static class Program
         var saved = AppConfig.Load();
         var width = saved.WindowWidth >= 600 ? Math.Min(saved.WindowWidth, 4000) : 900;
         var height = saved.WindowHeight >= 460 ? Math.Min(saved.WindowHeight, 3000) : 640;
+        // Kích thước đã lưu có thể lớn hơn màn hình hiện tại (kéo giữa 2 màn hình khác độ phân giải, đổi màn hình): thanh tab và nút
+        // phía dưới trôi ra ngoài. Giới hạn trong vùng làm việc của màn hình chính.
+        if (WorkArea() is { } wa) { width = Math.Min(width, Math.Max(600, wa.W - 40)); height = Math.Min(height, Math.Max(460, wa.H - 40)); }
 
         var window = new PhotinoWindow()
             .SetTitle("GitLab MR")
@@ -105,6 +108,22 @@ internal static class Program
     private static string ShowEventName => @"Local\GitLabMR.Show" + InstanceSuffix;
     /// <summary>Chỉ để test: GITLABMR_INSTANCE=x chạy 1 bản riêng song song với bản đang dùng.</summary>
     private static string InstanceSuffix => Environment.GetEnvironmentVariable("GITLABMR_INSTANCE") is { Length: > 0 } x ? "." + x : "";
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct RECT { public int L, T, R, B; }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SystemParametersInfo(uint action, uint param, ref RECT rect, uint winIni);
+
+    /// <summary>Vùng làm việc (không tính thanh taskbar) của màn hình chính, Windows. null = không biết.</summary>
+    private static (int W, int H)? WorkArea()
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            var r = new RECT();
+            return SystemParametersInfo(0x0030 /*SPI_GETWORKAREA*/, 0, ref r, 0) && r.R > r.L && r.B > r.T ? (r.R - r.L, r.B - r.T) : null;
+        }
+        catch { return null; }
+    }
 
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int cmd);
