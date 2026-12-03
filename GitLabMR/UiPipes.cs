@@ -49,6 +49,12 @@ public sealed partial class AppHost
     /// <summary>Pipeline fail: kiểm tra lại mỗi phút trong 1 giờ đầu (bạn retry job trên web thì panel tự thấy đang chạy lại).</summary>
     private static readonly TimeSpan FailWatch = TimeSpan.FromHours(1), FailEvery = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(5), UiPipeMax = TimeSpan.FromHours(3);
+    /// <summary>GitLab có lúc kẹt pipeline ở "canceling" dù mọi job đã dừng: coi như "canceled" để hết đếm giờ / quay.</summary>
+    private static string EffectiveStatus(string status, List<JsonObject>? jobs) =>
+        status == "canceling" && jobs is { Count: > 0 }
+        && jobs.All(j => (string?)j["st"] is "success" or "failed" or "canceled" or "skipped" or "manual")
+            ? "canceled" : status;
+
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
     /// <summary>Merge xong quá chừng này chưa thấy pipeline trên branch đích thì thôi chờ.</summary>
     private static readonly TimeSpan NoPipeAfterMerge = TimeSpan.FromMinutes(10);
@@ -445,11 +451,12 @@ public sealed partial class AppHost
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
                 lock (_rounds)
                 {
-                    it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Jobs = jobs;
+                    var eff = EffectiveStatus(pl.Status, jobs);
+                    it.Pid = pl.Id; it.Status = eff; it.Url = pl.WebUrl; it.Jobs = jobs;
                     it.Text = $"#{pl.Id} · {pl.Ref}" + (pl.CreatedAt is { } c ? $" · {c.ToLocalTime():dd/MM HH:mm}" : "");
                     it.Started = pl.StartedAt ?? pl.CreatedAt;
                     it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } s0 ? (fin - s0).TotalSeconds : null);
-                    it.Done = UiPipeDone.Contains(pl.Status);
+                    it.Done = UiPipeDone.Contains(eff);
                     it.Final = it.Done;          // đã xong thì không cần theo dõi; đang chạy thì vòng theo dõi lo tiếp
                     if (pl.Status == "failed") it.FailSince = DateTime.Now;
                     it.Since = DateTime.Now;
@@ -627,12 +634,14 @@ public sealed partial class AppHost
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* không đọc được job: vẫn hiện trạng thái pipeline */ }
 
-        it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
+        var effSt = EffectiveStatus(pl.Status, jobs);
+        if (effSt != pl.Status) final = true;
+        it.Pid = pl.Id; it.Status = effSt; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
         it.Checked = DateTime.Now;
         if (final && pl.Status == "failed") it.FailSince ??= DateTime.Now; else it.FailSince = null;
         it.Started = pl.StartedAt ?? pl.CreatedAt;
         it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } st0 ? (fin - st0).TotalSeconds : null);
-        it.Done = UiPipeDone.Contains(pl.Status);
+        it.Done = UiPipeDone.Contains(effSt);
         it.Ref ??= pl.Ref;
         if (jobs != null) it.Jobs = jobs;
     }

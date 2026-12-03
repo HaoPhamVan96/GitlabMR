@@ -110,6 +110,7 @@ internal static class Program
     [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
     private static extern uint ExtractIconEx(string file, int index, IntPtr[]? large, IntPtr[]? small, uint n);
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("user32.dll", EntryPoint = "SetClassLongPtrW")] private static extern IntPtr SetClassLongPtr(IntPtr h, int idx, IntPtr v);
     private static IntPtr _bigIcon, _smallIcon;
 
     /// <summary>Gắn icon của exe vào cửa sổ (WM_SETICON) để taskbar không bị trắng khi file icon tạm mất.</summary>
@@ -124,6 +125,9 @@ internal static class Program
         }
         SendMessage(hwnd, 0x0080 /*WM_SETICON*/, (IntPtr)1, _bigIcon);
         SendMessage(hwnd, 0x0080, IntPtr.Zero, _smallIcon != IntPtr.Zero ? _smallIcon : _bigIcon);
+        // taskbar có lúc lấy icon của window class (mặc định = icon "cửa sổ xanh" của Windows): đặt luôn cả class
+        SetClassLongPtr(hwnd, -14 /*GCLP_HICON*/, _bigIcon);
+        SetClassLongPtr(hwnd, -34 /*GCLP_HICONSM*/, _smallIcon != IntPtr.Zero ? _smallIcon : _bigIcon);
     }
 
     private static string ShowEventName => @"Local\GitLabMR.Show" + InstanceSuffix;
