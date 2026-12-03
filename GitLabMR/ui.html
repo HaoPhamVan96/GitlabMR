@@ -223,6 +223,12 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 @media (max-width:660px){ .crow .who{display:none} }
 
 /* ---------- footer */
+.fgrp{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;flex:none}
+.fgrp button{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 11px;border:0;border-right:1px solid var(--line);border-radius:0;background:transparent;color:var(--muted);font-size:12px}
+.fgrp button:last-child{border-right:0}
+.fgrp button:hover{background:var(--hover)} .fgrp button.on{background:var(--accent-soft);color:var(--accent)}
+.fgrp svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.fgrp .cnt.bad{background:var(--err);color:#fff}
 .foot{display:flex;align-items:center;gap:10px;padding:10px 14px}
 .sum{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;font-size:12px;color:var(--muted)}
 .sum .st{max-width:none}
@@ -241,8 +247,21 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 #schedPop .sp-e{color:var(--err);font-size:12px;min-height:16px;margin-top:4px}
 #schedPop .sp-l{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:2px 0 10px}
 #schedPop .btn{width:100%;justify-content:center}
-.logp{position:fixed;left:14px;right:14px;bottom:54px;height:42%;z-index:15;display:flex;flex-direction:column;box-shadow:var(--pop)}
-.logp .hd{display:flex;align-items:center;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-weight:600}
+#dock{flex:none;display:flex;flex-direction:column;margin:6px 14px 0;height:var(--dockh,230px);max-height:68vh;min-height:110px}
+#dock.max{height:62vh}
+.dbar{display:flex;align-items:center;gap:6px;height:26px;flex:none}
+.dtabs{display:flex;gap:2px}
+.dtabs button{border:0;background:transparent;color:var(--muted);padding:0 10px;height:22px;border-radius:6px;font-size:12px}
+.dtabs button:hover{background:var(--hover)} .dtabs button.on{background:var(--accent-soft);color:var(--accent);font-weight:600}
+.dgrab{flex:1;height:18px;cursor:ns-resize;display:flex;align-items:center;justify-content:center}
+.dgrab:after{content:"";width:40px;height:3px;border-radius:2px;background:var(--line)}
+.dgrab:hover:after{background:var(--faint)}
+.dbtn{border:0;background:transparent;color:var(--muted);font-size:11.5px;padding:0 6px;height:18px;border-radius:5px;display:inline-flex;align-items:center;gap:4px}
+.dbtn:hover{background:var(--hover)} .dbtn.on{color:var(--accent)}
+.dpanes{flex:1;display:flex;gap:8px;min-height:0}
+.logp{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+#pipesp{flex:1.6}
+.logp .hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-weight:600}
 .logp .hd .icon{margin-left:auto;width:26px;height:26px}
 .logp pre{flex:1;margin:0;padding:8px 12px;overflow:auto;font:11.5px/1.55 "Cascadia Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word;user-select:text}
 .btn.sm{height:26px;padding:0 9px;font-size:12px;gap:5px}
@@ -484,28 +503,10 @@ body.locked .toast{z-index:1100}
   <div id="rows" class="rows"><div class="empty">Nhập URL group và token rồi bấm <b>&nbsp;Kết nối</b></div></div>
 </main>
 
-<div id="schedBar" class="schedbar" hidden></div>
-<footer class="foot">
-  <button id="btnLog" class="icon" title="Nhật ký"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg></button>
-  <span id="logBadge" class="badge" hidden></span>
-  <button id="btnProxy" class="btn sm" hidden title="Cập nhật file proxy: thả file mới → Gerrit submit → merge testing2"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Proxy</button>
-  <button id="btnPipes" class="btn sm" title="Pipeline của các lượt Tạo MR / merge / Chạy pipeline – chạy nền, không khoá app"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Pipeline <span id="pipeBadge" class="cnt" hidden></span></button>
-  <button id="btnMr" class="btn sm" title="Xem / copy link kết quả (MR, branch)" hidden><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link <span id="nMr" class="cnt"></span></button>
-  <div id="sum" class="sum"></div>
-  <button id="btnStop" class="btn danger" hidden>Dừng</button>
-  <button id="btnCheck" class="btn">Kiểm tra</button>
-  <button id="btnSched" class="btn" hidden title="Hẹn giờ: tự tạo MR và merge cho các repo đã tick vào ngày giờ chọn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hẹn giờ</button>
-  <button id="btnRun" class="btn primary">Tạo MR</button>
-</footer>
-<div id="schedPop" class="card" hidden>
-  <div class="sp-h">Hẹn giờ merge</div>
-  <div id="spInfo" class="sp-i"></div>
-  <div class="sp-r"><input id="spDate" type="date" class="in"><input id="spTime" type="time" class="in" style="flex:0 0 100px"></div>
-  <div id="spErr" class="sp-e"></div>
-  <label class="sp-l"><input id="spRemind" type="checkbox" class="chk" checked> Nhắc Zalo trước 5 phút</label>
-  <button id="spOk" class="btn primary">Hẹn merge</button>
-</div>
-
+<div id="dock" hidden>
+<div class="dbar"><div id="dTabs" class="dtabs"><button data-p="#pipesp">Pipeline</button><button data-p="#logp">Nhật ký</button><button data-p="#mrp">Link</button></div><div id="dGrab" class="dgrab" title="Kéo để đổi chiều cao"></div>
+  <button id="dMax" class="dbtn" title="Phóng to / thu nhỏ">⤢</button></div>
+<div class="dpanes">
 <div id="logp" class="card logp" hidden>
   <div class="hd">Nhật ký<button id="logClear" class="icon" title="Xoá"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button><button id="logClose" class="icon" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <pre id="log"></pre>
@@ -530,6 +531,31 @@ body.locked .toast{z-index:1100}
     <button id="mrCopy" class="btn sm primary" style="margin-left:auto"><svg viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>Copy tất cả</button>
     <button id="mrClose" class="icon" style="margin-left:4px" title="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <textarea id="mrText" class="mrtext" readonly spellcheck="false"></textarea>
+</div>
+</div>
+</div>
+
+<div id="schedBar" class="schedbar" hidden></div>
+<footer class="foot">
+  <div class="fgrp">
+    <button id="btnPipes" title="Pipeline của các lượt Tạo MR / merge / Chạy pipeline – chạy nền, không khoá app"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>Pipeline <span id="pipeBadge" class="cnt" hidden></span><span id="pipeFail" class="cnt bad" hidden></span></button>
+    <button id="btnLog" title="Nhật ký"><svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>Nhật ký <span id="logBadge" class="badge" hidden></span></button>
+    <button id="btnMr" title="Xem / copy link kết quả (MR, branch)"><svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>Link <span id="nMr" class="cnt"></span></button>
+  </div>
+  <div id="sum" class="sum"></div>
+  <button id="btnStop" class="btn danger" hidden>Dừng</button>
+  <button id="btnProxy" class="btn sm" hidden title="Cập nhật file proxy: thả file mới → Gerrit submit → merge testing2"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></svg>Proxy</button>
+  <button id="btnCheck" class="btn">Kiểm tra</button>
+  <button id="btnSched" class="btn" hidden title="Hẹn giờ: tự tạo MR và merge cho các repo đã tick vào ngày giờ chọn"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Hẹn giờ</button>
+  <button id="btnRun" class="btn primary">Tạo MR</button>
+</footer>
+<div id="schedPop" class="card" hidden>
+  <div class="sp-h">Hẹn giờ merge</div>
+  <div id="spInfo" class="sp-i"></div>
+  <div class="sp-r"><input id="spDate" type="date" class="in"><input id="spTime" type="time" class="in" style="flex:0 0 100px"></div>
+  <div id="spErr" class="sp-e"></div>
+  <label class="sp-l"><input id="spRemind" type="checkbox" class="chk" checked> Nhắc Zalo trước 5 phút</label>
+  <button id="spOk" class="btn primary">Hẹn merge</button>
 </div>
 
 <div id="modal" class="modal" hidden>
@@ -1257,13 +1283,40 @@ function mrText() {
 }
 function updateMr() {
   const n = mrItems().length;
-  $('#btnMr').hidden = n === 0; $('#nMr').textContent = n;
+  $('#nMr').hidden = n === 0; $('#nMr').textContent = n;
   $('#mrHint').textContent = n ? `${n} link` : '';
   if (!$('#mrp').hidden) $('#mrText').value = mrText();
 }
 function copyText(text, what) { if (!text) return; send('copy', { text }); toast(`Đã copy ${what}`); }
+const DOCK = { max: false, h: 230 };
+try { Object.assign(DOCK, JSON.parse(localStorage.getItem('dock') || '{}')); } catch {}
+function dockSave() { try { localStorage.setItem('dock', JSON.stringify({ h: DOCK.h })); } catch {} }
+function dockSync() {
+  const any = ['#logp', '#mrp', '#pipesp'].some(x => !$(x).hidden);
+  $('#dock').hidden = !any;
+  $('#dock').classList.toggle('max', DOCK.max);
+  $('#dock').style.setProperty('--dockh', DOCK.h + 'px');
+  document.querySelectorAll('#dTabs button').forEach(b => b.classList.toggle('on', !$(b.dataset.p).hidden));
+  $('#dMax').textContent = DOCK.max ? '⤡' : '⤢';
+}
+for (const x of ['#logp', '#mrp', '#pipesp']) new MutationObserver(dockSync).observe($(x), { attributes: true, attributeFilter: ['hidden'] });
+const DOCK_BTN = { '#logp': '#btnLog', '#pipesp': '#btnPipes', '#mrp': '#btnMr' };
+document.querySelectorAll('#dTabs button').forEach(b => b.onclick = () => {   // bấm tab: chỉ xem đúng cái đó
+  const id = b.dataset.p;
+  for (const x of Object.keys(DOCK_BTN)) if (x !== id) $(x).hidden = true;
+  if ($(id).hidden) $(DOCK_BTN[id]).click();
+  dockSync();
+});
+dockSync();
+$('#dMax').onclick = () => { DOCK.max = !DOCK.max; dockSync(); };
+$('#dGrab').onmousedown = ev => {
+  const y = ev.clientY, h = $('#dock').offsetHeight; DOCK.max = false;
+  const mv = e => { DOCK.h = Math.max(110, Math.min(Math.round(innerHeight * .68), h + y - e.clientY)); dockSync(); };
+  const up = () => { document.removeEventListener('mousemove', mv); document.removeEventListener('mouseup', up); dockSave(); };
+  document.addEventListener('mousemove', mv); document.addEventListener('mouseup', up); ev.preventDefault();
+};
 function showPanel(id) {
-  for (const x of ['#logp', '#mrp', '#pipesp']) if (x !== id) $(x).hidden = true;
+  for (const x of ['#logp', '#mrp', '#pipesp']) if (x !== id) $(x).hidden = true;   // chỉ 1 panel một lúc
   const p = $(id); p.hidden = !p.hidden;
   $('#btnLog').classList.toggle('on', !$('#logp').hidden);
   $('#btnPipes').classList.toggle('on', !$('#pipesp').hidden);
@@ -1386,6 +1439,8 @@ function rrAsk(roundId, ids) {
 function renderPipes() {
   const live = S.rounds.reduce((a, r) => a + r.items.filter(pipeLive).length, 0);
   $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live;
+  const nbad = S.rounds.reduce((a, r) => a + r.items.filter(it => it.status === 'failed').length, 0);
+  $('#pipeFail').hidden = !nbad; $('#pipeFail').textContent = nbad + ' fail';
   $('#pipeSum').textContent = live ? `${live} running` : S.rounds.length ? 'None running' : '';
   $('#pipeRun').textContent = 'New' + (chosen().length ? ` (${chosen().length})` : '');
   // Tab Gerrit: chỉ xem pipeline của tab GitLab liên kết, chạy pipeline mới làm ở tab GitLab

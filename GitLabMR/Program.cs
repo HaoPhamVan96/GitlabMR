@@ -161,11 +161,24 @@ internal static class Program
         {
             var dir = Path.Combine(Path.GetTempPath(), "GitLabMR");
             Directory.CreateDirectory(dir);
-            var path = Path.Combine(dir, "icon.ico");
             using var src = Assembly.GetExecutingAssembly().GetManifestResourceStream("icon.ico");
             if (src == null) return null;
-            using (var dst = File.Create(path)) src.CopyTo(dst);
-            return path;
+            // Cửa sổ khác đang chạy (hoặc bản thử) có thể đang giữ icon.ico: file đúng kích thước thì dùng luôn,
+            // không ghi đè được thì ghi sang tên riêng theo process, để không bao giờ mất icon.
+            var path = Path.Combine(dir, "icon.ico");
+            if (File.Exists(path) && new FileInfo(path).Length == src.Length) return path;
+            foreach (var name in new[] { "icon.ico", $"icon-{Environment.ProcessId}.ico" })
+            {
+                try
+                {
+                    path = Path.Combine(dir, name);
+                    src.Position = 0;
+                    using (var dst = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete)) src.CopyTo(dst);
+                    return path;
+                }
+                catch { /* thử tên kế tiếp */ }
+            }
+            return null;
         }
         catch
         {
