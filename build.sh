@@ -7,6 +7,8 @@ set -euo pipefail
 
 RID="${1:-osx-arm64}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+# Kiểm tra ui.html trước (1 lỗi JS làm trắng cả app); không có node thì bỏ qua
+if command -v node >/dev/null 2>&1; then node "$ROOT/scripts/check-ui.js"; else echo "(bỏ qua check-ui: không có node)"; fi
 OUT="$ROOT/publish/$RID"
 ZIP="$ROOT/publish/GitLabMR-$RID.zip"
 # VERSION=1.6.0 ./build.sh  -> ép version (CI lấy từ tag); mặc định đọc trong csproj

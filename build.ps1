@@ -17,6 +17,8 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
+# Kiểm tra ui.html trước (1 lỗi JS làm trắng cả app); không có node thì bỏ qua
+if (Get-Command node -ErrorAction SilentlyContinue) { node "$root/scripts/check-ui.js"; if ($LASTEXITCODE -ne 0) { throw "ui.html loi - dung build" } } else { Write-Host "(bo qua check-ui: khong co node)" }
 $out = Join-Path $root "publish/$Runtime"
 $zip = Join-Path $root "publish/GitLabMR-$Runtime.zip"
 $VpkVersion = "1.2.161"   # giữ trùng version gói Velopack trong GitLabMR.csproj

@@ -170,6 +170,10 @@ public sealed partial class AppHost
                     if ((now - j.At).TotalMinutes <= SchedLateAutoMin) { _ = Task.Run(() => RunScheduleAsync(j.Id)); continue; }
                     SchedMutate(l => { if (l.FirstOrDefault(x => x.Id == j.Id) is { Status: "wait" } x) { x.Status = "late"; x.Text = "Đã quá giờ hẹn lúc app tắt"; } });
                     Send(new { type = "toast", text = $"Lịch merge {j.At:HH:mm} đã quá giờ – mở danh sách Đã hẹn để chọn", err = true });
+                    var lws = _cfg.Workspaces.FirstOrDefault(w => w.Id == j.WsId);
+                    var lgw = lws == null ? null : ZaloWsFor(lws);
+                    if (lgw != null)
+                        await ChannelsAsync(lgw, $"Lịch merge {j.At:HH:mm} bị lỡ", $"{j.Source} → {j.Target} · {j.Projects.Count} repo\nApp tắt lúc đến giờ. Mở app: Merge luôn hoặc Huỷ.", null, true, "⚠️");
                 }
                 else if (j.Remind && !j.Reminded && (j.At - now).TotalMinutes <= SchedRemindMin)
                 {
