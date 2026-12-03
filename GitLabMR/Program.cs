@@ -94,7 +94,9 @@ internal static class Program
             // Mở app lần nữa (shortcut / Start) khi đang ẩn: hiện lại cửa sổ
             var showEv = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
             new Thread(() => { while (showEv.WaitOne()) ShowWin(); }) { IsBackground = true, Name = "ShowSignal" }.Start();
-            refresh = new System.Threading.Timer(_ => tray.Refresh(), null, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(15));
+            // Icon cửa sổ/taskbar: đặt thẳng từ icon nhúng trong exe (không phụ thuộc file trong %TEMP% bị dọn), đặt lại định kỳ
+            void ApplyIcon() { try { window.Invoke(() => SetWindowIcon(window.WindowHandle)); } catch { } }
+            refresh = new System.Threading.Timer(_ => { tray.Refresh(); ApplyIcon(); }, null, TimeSpan.FromSeconds(3), TimeSpan.FromSeconds(15));
         }
 
         window.LoadRawString(html);
@@ -103,6 +105,25 @@ internal static class Program
         tray?.Dispose();
         host.Shutdown();
         single.ReleaseMutex();
+    }
+
+    [System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    private static extern uint ExtractIconEx(string file, int index, IntPtr[]? large, IntPtr[]? small, uint n);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    private static IntPtr _bigIcon, _smallIcon;
+
+    /// <summary>Gắn icon của exe vào cửa sổ (WM_SETICON) để taskbar không bị trắng khi file icon tạm mất.</summary>
+    private static void SetWindowIcon(IntPtr hwnd)
+    {
+        if (hwnd == IntPtr.Zero || Environment.ProcessPath is not { } exe) return;
+        if (_bigIcon == IntPtr.Zero)
+        {
+            var l = new IntPtr[1]; var sm = new IntPtr[1];
+            if (ExtractIconEx(exe, 0, l, sm, 1) == 0) return;
+            _bigIcon = l[0]; _smallIcon = sm[0];
+        }
+        SendMessage(hwnd, 0x0080 /*WM_SETICON*/, (IntPtr)1, _bigIcon);
+        SendMessage(hwnd, 0x0080, IntPtr.Zero, _smallIcon != IntPtr.Zero ? _smallIcon : _bigIcon);
     }
 
     private static string ShowEventName => @"Local\GitLabMR.Show" + InstanceSuffix;
