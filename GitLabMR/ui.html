@@ -1989,7 +1989,7 @@ const H = {
       b.title = `Đã tải xong v${d.version} (đang dùng v${d.current}). Bấm để khởi động lại vào bản mới – không bấm thì bản mới được cài khi bạn đóng app.`;
     } else if (d.state === 'available') {
       b.innerHTML = ic('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>') + `v${v}`;
-      b.title = `Có bản mới v${d.version} (đang dùng v${d.current}). Bấm để mở trang tải.`;
+      b.title = `Có bản mới v${d.version} (đang dùng v${d.current}). ${d.zipUpdate ? 'Bấm để tự tải, thay app và mở lại.' : 'Bấm để mở trang tải.'}`;
     }
     b.hidden = !['downloading', 'ready', 'available'].includes(d.state);
     if (d.state === 'latest') toast(`Đang dùng bản mới nhất (v${d.current})`);
@@ -2008,7 +2008,9 @@ window.external?.receiveMessage?.(raw => { let d; try { d = JSON.parse(raw); } c
 $('#brand').onclick = () => send('checkUpdate');
 $('#upd').onclick = () => {
   const u = S.upd; if (!u) return;
-  if (u.state === 'available') { send('open', { url: u.url }); return; }
+  if (u.state === 'available' && !u.zipUpdate) { send('open', { url: u.url }); return; }   // Mac cài zip: tự tải + thay app (zipUpdate)
+  if (u.state === 'available' && S.busy) { toast('Đang chạy – đợi xong hoặc bấm Dừng rồi cập nhật', true); return; }
+  if (u.state === 'available') { send('applyUpdate'); return; }
   if (u.state !== 'ready') return;
   if (S.busy) { toast('Đang chạy – đợi xong hoặc bấm Dừng rồi cập nhật', true); return; }
   send('applyUpdate');

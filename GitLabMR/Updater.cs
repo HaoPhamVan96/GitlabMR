@@ -21,10 +21,14 @@ public sealed class Updater
     private UpdateManager? _mgr;
     private VelopackAsset? _ready;      // đã tải xong, chờ khởi động lại
     private object _last;               // trạng thái gửi UI gần nhất (gửi lại khi UI nạp lại)
+    private readonly string? _macApp;   // macOS cài bằng zip (kéo đè Applications): đường dẫn GitLabMR.app, tự thay được
+    private string? _availVer;          // bản mới báo ở nhánh không-Velopack
+    private bool _zipBusy;
 
     public Updater(Action<object> send)
     {
         _send = send;
+        _macApp = FindMacApp();
         _last = State("idle");
         try
         {
@@ -38,6 +42,24 @@ public sealed class Updater
 
     /// <summary>true = cài qua Velopack, tự cập nhật được; false = chỉ báo có bản mới.</summary>
     public bool CanSelfUpdate => _mgr != null;
+    /// <summary>macOS cài bằng zip: tự tải zip bản mới, thay GitLabMR.app rồi mở lại (không cần Velopack / .pkg).</summary>
+    public bool CanZipUpdate => _mgr == null && _macApp != null;
+
+    private static string? FindMacApp()
+    {
+        try
+        {
+            if (!OperatingSystem.IsMacOS() || System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture != System.Runtime.InteropServices.Architecture.Arm64) return null;
+            var exe = Environment.ProcessPath ?? "";
+            var i = exe.IndexOf(".app/Contents/", StringComparison.Ordinal);
+            if (i < 0) return null;
+            var app = exe[..(i + 4)];
+            var probe = Path.Combine(Path.GetDirectoryName(app)!, ".gitlabmr-w" + Environment.ProcessId);   // thư mục chứa app phải ghi được
+            File.WriteAllText(probe, ""); File.Delete(probe);
+            return app;
+        }
+        catch { return null; }
+    }
 
     public string CurrentVersion
     {
@@ -52,7 +74,7 @@ public sealed class Updater
     private object State(string state, string? version = null, int progress = 0, string? error = null) => new
     {
         type = "update", state, current = CurrentVersion, version, progress, error,
-        canSelfUpdate = CanSelfUpdate, url = RepoUrl + "/releases/latest",
+        canSelfUpdate = CanSelfUpdate, zipUpdate = CanZipUpdate, url = RepoUrl + "/releases/latest",
     };
 
     private void Emit(object s) { _last = s; _send(s); }
@@ -126,7 +148,7 @@ public sealed class Updater
         var final = res.RequestMessage?.RequestUri?.AbsolutePath ?? "";
         var tag = final[(final.LastIndexOf('/') + 1)..].TrimStart('v', 'V');
         if (Version.TryParse(tag, out var latest) && Version.TryParse(CurrentVersion, out var cur) && latest > cur)
-            Emit(State("available", latest.ToString()));
+            { _availVer = latest.ToString(); Emit(State("available", _availVer)); }
         else
             Emit(State(manual ? "latest" : "idle"));
     }
@@ -167,8 +189,72 @@ public sealed class Updater
     /// <summary>Thoát và khởi động lại vào bản mới. Trả false nếu chưa có gì để áp dụng.</summary>
     public bool ApplyAndRestart()
     {
-        if (_mgr == null || _ready == null) return false;
+        if (_mgr == null)
+        {
+            if (_macApp == null || _availVer == null || _zipBusy) return false;
+            _zipBusy = true;
+            _ = Task.Run(MacZipUpdateAsync);
+            return true;
+        }
+        if (_ready == null) return false;
         _mgr.ApplyUpdatesAndRestart(_ready);
         return true;
+    }
+
+    /// <summary>macOS (zip): tải zip release mới nhất, giải nén, rồi script nền đợi app thoát -> thay .app -> mở lại.</summary>
+    private async Task MacZipUpdateAsync()
+    {
+        var ver = _availVer ?? "";
+        var tmp = Path.Combine(Path.GetTempPath(), "GitLabMR-upd-" + Guid.NewGuid().ToString("N")[..8]);
+        try
+        {
+            Directory.CreateDirectory(tmp);
+            Emit(State("downloading", ver));
+            var zip = Path.Combine(tmp, "app.zip");
+            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(10) })
+            {
+                http.DefaultRequestHeaders.UserAgent.ParseAdd("GitLabMR-updater");
+                using var res = await http.GetAsync(RepoUrl + "/releases/latest/download/GitLabMR-osx-arm64.zip", HttpCompletionOption.ResponseHeadersRead);
+                res.EnsureSuccessStatusCode();
+                var total = res.Content.Headers.ContentLength ?? 0; long got = 0; var lastPct = -1;
+                await using var src = await res.Content.ReadAsStreamAsync();
+                await using var dst = File.Create(zip);
+                var buf = new byte[81920]; int n;
+                while ((n = await src.ReadAsync(buf)) > 0)
+                {
+                    await dst.WriteAsync(buf.AsMemory(0, n)); got += n;
+                    var pct = total > 0 ? (int)(got * 100 / total) : 0;
+                    if (pct - lastPct >= 5) { lastPct = pct; Emit(State("downloading", ver, pct)); }
+                }
+            }
+            var outDir = Path.Combine(tmp, "x");
+            var unzip = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("/usr/bin/ditto") { ArgumentList = { "-x", "-k", zip, outDir }, UseShellExecute = false })!;
+            await unzip.WaitForExitAsync();
+            var newApp = Path.Combine(outDir, "GitLabMR.app");
+            if (unzip.ExitCode != 0 || !File.Exists(Path.Combine(newApp, "Contents", "MacOS", "GitLabMR"))) throw new InvalidOperationException("Zip không hợp lệ");
+            var sh = Path.Combine(tmp, "swap.sh");
+            File.WriteAllText(sh, string.Join("\n", new[]
+            {
+                "#!/bin/sh",
+                "PID=\"$1\"; APP=\"$2\"; NEW=\"$3\"",
+                "while kill -0 \"$PID\" 2>/dev/null; do sleep 0.3; done",
+                "rm -rf \"$APP.old\"",
+                "if mv \"$APP\" \"$APP.old\" && mv \"$NEW\" \"$APP\"; then rm -rf \"$APP.old\"; else [ -d \"$APP.old\" ] && [ ! -d \"$APP\" ] && mv \"$APP.old\" \"$APP\"; fi",
+                "xattr -dr com.apple.quarantine \"$APP\" 2>/dev/null",
+                "open \"$APP\"",
+                ""
+            }));
+            var psi = new System.Diagnostics.ProcessStartInfo("/bin/sh") { UseShellExecute = false };
+            foreach (var a in new[] { "-c", "nohup /bin/sh \"$0\" \"$1\" \"$2\" \"$3\" >/dev/null 2>&1 &", sh, Environment.ProcessId.ToString(), _macApp!, newApp }) psi.ArgumentList.Add(a);
+            System.Diagnostics.Process.Start(psi);
+            await Task.Delay(500);
+            Environment.Exit(0);
+        }
+        catch (Exception ex)
+        {
+            _zipBusy = false;
+            Emit(State("error", error: "Tự cập nhật lỗi (" + ex.Message + ") – tải tay ở trang release"));
+            Emit(State("available", ver));
+        }
     }
 }
