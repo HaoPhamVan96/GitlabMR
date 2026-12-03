@@ -252,7 +252,7 @@ public sealed partial class AppHost
             case "run": if (!Bool(m, "dryRun")) ids.Add("merge"); break;
             case "submitChanges": ids.Add("submit"); break;
             case "proxyPush": ids.Add("proxy"); break;
-            case "pipeRun": case "pipeRerun": case "pipeCancel": case "pipeRetry": ids.Add("pipeline"); break;
+            case "pipeRun": case "pipeRerun": case "pipeCancel": case "pipeRetry": case "jobRetry": case "pipeRetryFailed": ids.Add("pipeline"); break;
             case "autoRun": ids.Add("auto"); break;
             case "applyUpdate": ids.Add("update"); break;
             case "deleteWs": ids.Add("secrets"); break;

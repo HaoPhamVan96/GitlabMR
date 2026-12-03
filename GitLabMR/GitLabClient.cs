@@ -364,6 +364,10 @@ public sealed class GitLabClient : IBranchApi
     public Task<GlJob> RetryJobAsync(long projectId, long jobId, CancellationToken ct) =>
         SendAsync<GlJob>(HttpMethod.Post, $"projects/{projectId}/jobs/{jobId}/retry", null, ct);
 
+    /// <summary>Retry mọi job fail / huỷ của pipeline (giống nút Retry của pipeline trên GitLab).</summary>
+    public Task<GlPipeline> RetryPipelineAsync(long projectId, long pipelineId, CancellationToken ct) =>
+        SendAsync<GlPipeline>(HttpMethod.Post, $"projects/{projectId}/pipelines/{pipelineId}/retry", null, ct);
+
     /// <summary>Bấm Play cho job manual.</summary>
     public Task<GlJob> PlayJobAsync(long projectId, long jobId, CancellationToken ct) =>
         SendAsync<GlJob>(HttpMethod.Post, $"projects/{projectId}/jobs/{jobId}/play", null, ct);

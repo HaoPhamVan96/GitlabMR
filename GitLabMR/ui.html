@@ -275,12 +275,15 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .pgh .tm{color:var(--faint);font-size:11.5px}
 .pgh>svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;color:var(--muted);transition:transform .15s;flex:none}
 .pg.closed .pgh>svg{transform:rotate(-90deg)} .pg.closed .pr{display:none}
+.icon.rf{color:var(--err)} .icon.rf:hover{background:var(--err-bg)}
+#ciPop .pp-job .jr{width:22px;height:22px;flex:none;margin-left:2px;padding:0}
+#ciPop .pp-job .jr svg{width:13px;height:13px}
 .rrbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--line2);font-size:12px;color:var(--muted)}
 .pg.closed .rrbar{display:none}
 .rrchip{border:1px solid var(--line);background:none;color:var(--text);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
 .rrchip:hover{background:var(--line2)} .rrchip.on{background:var(--info-bg);border-color:var(--info);color:var(--info)}
 .rrchip small{color:var(--faint);margin-left:4px} .rrchip.on small{color:var(--info)}
-.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 112px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 140px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
 .pr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pr .nm .ns{color:var(--faint)}
 .pr .tx{color:var(--muted);font-size:11.5px;margin-left:6px}
 .pr .el{color:var(--muted);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
@@ -1173,7 +1176,9 @@ function pipePopHtml(x) {
     return `<div class="pp-col"><div class="pp-st"><i class="pdot k-${sc}"></i>${esc(s.name)}</div>` + s.jobs.map(j => {
       const [k, ic] = jobKind(j.st, j.af);
       return `<div class="pp-job" data-pu="${esc(j.u || '')}" title="${esc(j.n)} · ${esc(j.st)}${j.af && j.st === 'failed' ? ' (allow failure)' : ''}">` +
-        `<span class="ji k-${k}">${j.st === 'running' ? '<i class="spin"></i>' : ic}</span><span class="jn">${esc(j.n)}</span><span class="jd">${fmtDur(j.d)}</span></div>`;
+        `<span class="ji k-${k}">${j.st === 'running' ? '<i class="spin"></i>' : ic}</span><span class="jn">${esc(j.n)}</span><span class="jd">${fmtDur(j.d)}</span>` +
+        (x._r && j.id && !j.br && !['running', 'pending', 'created', 'preparing', 'waiting_for_resource', 'scheduled'].includes(j.st)
+          ? `<button class="icon jr" data-jr="${j.id}" title="${j.st === 'manual' ? 'Play' : 'Retry job'}">${RETRY}</button>` : '') + '</div>';
     }).join('') + '</div>';
   }).join('') + '</div>';
 }
@@ -1378,6 +1383,7 @@ function renderPipes() {
         const acts = (rsel && (it.jobs || []).some(j => j.s === rsel) ? `<button class="icon" data-act="rerun" data-r="${esc(r.id)}" data-id="${it.id}" title="Re-run ${esc(rsel)} for this repo">${SKIP_ICON}</button>` : '') +
           (it.pid && !it.final ? `<button class="icon" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Cancel">${STOP}</button>` : '') +
           (it.final && it.ref ? `<button class="icon" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="New pipeline on ${esc(it.ref)}">${PLAY}</button>` : '') +
+          (it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af)) ? `<button class="icon rf" data-act="retryFailed" data-r="${esc(r.id)}" data-id="${it.id}" title="Retry failed jobs">${RETRY}</button>` : '') +
           (it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh">${RETRY}</button>` : '') +
           (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '');
         const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>creating…</span></span>` : pipeChip(it, key);
@@ -1390,9 +1396,11 @@ function rrBar(r) {
   const stages = rrStages(r);
   if (!stages.length) return '';
   const c = S.rr[r.id] || {};
+  const nFail = r.items.filter(it => it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af))).length;
   return `<div class="rrbar" data-r="${esc(r.id)}"><span>Re-run:</span>` +
     stages.map(x => `<button class="rrchip${c.stage === x.name ? ' on' : ''}" data-stage="${esc(x.name)}" title="Re-run jobs of ${esc(x.name)}">${x.idx + 1}. ${esc(x.name)}<small>${x.n}</small></button>`).join('') +
-    `<span style="flex:1"></span><label style="display:flex;align-items:center;gap:5px"><input type="checkbox" class="chk rr-only"${c.only ? ' checked' : ''}> failed only</label>` +
+    `<span style="flex:1"></span>` + (nFail ? `<button class="btn sm rr-failed" title="Retry failed jobs of every failed pipeline in this round">Retry failed (${nFail})</button>` : '') +
+    `<label style="display:flex;align-items:center;gap:5px"><input type="checkbox" class="chk rr-only"${c.only ? ' checked' : ''}> failed only</label>` +
     `<button class="btn sm rr-go"${c.stage ? '' : ' disabled'}>${c.stage ? 'Re-run ' + (stages.find(x => x.name === c.stage)?.idx + 1 || '') : 'Pick a step'}</button></div>`;
 }
 setInterval(() => document.querySelectorAll('#pipeBody [data-since]').forEach(e => { e.textContent = fmtDur((Date.now() - new Date(e.dataset.since)) / 1000); }), 1000);
@@ -1777,7 +1785,7 @@ const H = {
     if (d.wsId !== S.wsActive) return;
     S.rounds = d.rounds || []; S.pipeVia = d.via || '';
     S.pipe = {}; S.pipeItems = {};
-    for (const r of S.rounds) for (const it of r.items) { S.pipeItems[r.id + ':' + it.id] = it; if (!S.pipe[it.id]) S.pipe[it.id] = it; } // dòng project: pipeline của lượt mới nhất
+    for (const r of S.rounds) for (const it of r.items) { it._r = r.id; S.pipeItems[r.id + ':' + it.id] = it; if (!S.pipe[it.id]) S.pipe[it.id] = it; } // dòng project: pipeline của lượt mới nhất
     renderPipes();
     if (pipePopId != null && !$('#ciPop').hidden) { const x = S.pipe[pipePopId] || S.pipeItems[pipePopId]; if (x) $('#ciPop').innerHTML = pipePopHtml(x); }
   },
@@ -2213,7 +2221,16 @@ $('#rows').addEventListener('mouseout', e => {
 });
 $('#ciPop').addEventListener('mouseenter', () => clearTimeout(pipePopT));
 $('#ciPop').addEventListener('mouseleave', () => hidePipePop());
-$('#ciPop').addEventListener('click', e => { const u = e.target.closest('[data-pu]')?.dataset.pu; if (u) send('open', { url: u }); });
+$('#ciPop').addEventListener('click', e => {
+  const jr = e.target.closest('[data-jr]');
+  if (jr) {
+    e.stopPropagation();
+    const x = S.pipe[pipePopId] || S.pipeItems[pipePopId];
+    if (x?._r) { send('jobRetry', { round: x._r, id: x.id, job: +jr.dataset.jr }); toast('Retry job…'); }
+    return;
+  }
+  const u = e.target.closest('[data-pu]')?.dataset.pu; if (u) send('open', { url: u });
+});
 $('#rows').addEventListener('scroll', () => hidePipePop(true));
 $('#pickReady').onclick = () => {
   for (const p of tabProjects()) S.st[p.id]?.outcome === 'Ready' ? S.sel.add(p.id) : S.sel.delete(p.id);
@@ -2304,6 +2321,23 @@ $('#pipeBody').addEventListener('click', e => {
   if (go) return rrAsk(go.closest('.rrbar').dataset.r);
   const rf = e.target.closest('[data-act="refresh"],[data-act="refreshRound"]');
   if (rf) { e.preventDefault(); e.stopPropagation(); return send('pipeRefresh', rf.dataset.act === 'refresh' ? { scope: 'item', round: rf.dataset.r, id: +rf.dataset.id } : { scope: 'round', round: rf.dataset.r }); }
+  const rfOne = e.target.closest('[data-act="retryFailed"]');
+  if (rfOne) { e.preventDefault(); e.stopPropagation(); send('pipeRetryFailed', { round: rfOne.dataset.r, id: +rfOne.dataset.id }); toast('Retry failed…'); return; }
+  const rfAll = e.target.closest('.rr-failed');
+  if (rfAll) {
+    const rid = rfAll.closest('.rrbar').dataset.r, r = S.rounds.find(x => x.id === rid);
+    const list = (r?.items || []).filter(it => it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af)));
+    if (!list.length) return toast('No failed pipeline', true);
+    $('#mTitle').textContent = `Retry failed in ${list.length} repos?`;
+    $('#mPair').textContent = r.title;
+    $('#mList').innerHTML = list.map(it => `<li>${esc(it.path)} · #${it.pid}</li>`).join('');
+    $('#mWarn').textContent = 'Retries the failed / canceled jobs of each pipeline (no new pipeline).';
+    $('#mWarn').hidden = false;
+    $('#mYes').textContent = 'Retry failed';
+    $('#modal').hidden = false; $('#mYes').focus();
+    $('#mYes').onclick = () => { $('#modal').hidden = true; send('pipeRetryFailed', { round: rid }); toast('Retry failed…'); };
+    return;
+  }
   const one = e.target.closest('[data-act="rerun"]');
   if (one) { e.stopPropagation(); return rrAsk(one.dataset.r, [+one.dataset.id]); }
   const b = e.target.closest('[data-act],[data-url]');

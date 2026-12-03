@@ -233,6 +233,71 @@ public sealed partial class AppHost
         return null;
     }
 
+    /// <summary>Dòng đã retry: quay lại theo dõi để trạng thái tự cập nhật.</summary>
+    private void ResumeItem(PipeItem it, string text)
+    {
+        lock (_rounds) { it.Final = false; it.Done = false; it.Since = DateTime.Now; it.Checked = null; it.FailSince = null; it.Text = text; }
+    }
+
+    /// <summary>Retry 1 job (nút ⟳ cạnh job trong popup, giống GitLab). Job manual thì Play.</summary>
+    private async Task PipeJobRetryAsync(JsonNode m)
+    {
+        if (FindItem(m) is not var (it, ws)) throw new GitLabException("Không còn dòng này – mở lại panel.");
+        var jobId = (long?)m["job"] ?? 0;
+        JsonObject? j;
+        lock (_rounds) j = it.Jobs?.FirstOrDefault(x => (long?)x["id"] == jobId);
+        if (j == null) throw new GitLabException("Không thấy job – bấm Refresh rồi thử lại.");
+        var name = (string?)j["n"] ?? "job"; var st = (string?)j["st"] ?? "";
+        if ((bool?)j["br"] == true) throw new GitLabException("Đây là job trigger pipeline con – retry trên GitLab.");
+        if (st is "running" or "pending" or "created" or "preparing" or "waiting_for_resource" or "scheduled") throw new GitLabException($"{name} đang chạy / chờ.");
+        var gl = PipeGl(ws) ?? throw new GitLabException("Workspace chưa có token.");
+        if (st == "manual") await gl.PlayJobAsync(it.ProjectId, jobId, _life.Token); else await gl.RetryJobAsync(it.ProjectId, jobId, _life.Token);
+        Log($"[{it.Path}] Retry job {name}", LogKind.Success);
+        ResumeItem(it, $"Retry {name}");
+        SavePipes(ws.Id); SendPipes(ws.Id); WakePipes();
+    }
+
+    private static bool HasFailed(PipeItem it) =>
+        it.Pid != null && (it.Status == "failed" || (it.Jobs?.Any(j => (string?)j["st"] == "failed" && (bool?)j["af"] != true) ?? false));
+
+    /// <summary>Retry mọi job fail của pipeline: 1 repo (có id) hoặc mọi repo đang fail của lượt.</summary>
+    private async Task PipeRetryFailedAsync(JsonNode m)
+    {
+        var rid = Str(m, "round");
+        var single = m["id"] != null;
+        Workspace? ws = null; PipeRound? round = null;
+        lock (_rounds)
+            foreach (var w in _cfg.Workspaces.Where(w => w.Kind == "gitlab"))
+                if (RoundsOf(w.Id).FirstOrDefault(r => r.Id == rid) is { } r) { ws = w; round = r; break; }
+        if (ws == null || round == null) throw new GitLabException("Không còn lượt này – mở lại panel.");
+        var pid = (long?)m["id"] ?? 0;
+        List<PipeItem> items;
+        lock (_rounds) items = round.Items.Where(i => (!single || i.ProjectId == pid) && HasFailed(i)).ToList();
+        if (items.Count == 0) throw new GitLabException("Không có pipeline nào fail để retry.");
+        var gl = PipeGl(ws) ?? throw new GitLabException("Workspace chưa có token.");
+        var wsx = ws;
+        Log($"── [{ws.Name}] Retry failed · {items.Count} repo", LogKind.Info);
+        using var gate = new SemaphoreSlim(5);
+        await Task.WhenAll(items.Select(async it =>
+        {
+            await gate.WaitAsync(_life.Token);
+            try
+            {
+                await gl.RetryPipelineAsync(it.ProjectId, it.Pid!.Value, _life.Token);
+                Log($"[{it.Path}] Retry failed pipeline #{it.Pid}", LogKind.Success);
+                ResumeItem(it, $"#{it.Pid} · retrying failed jobs");
+            }
+            catch (OperationCanceledException) { }
+            catch (Exception ex)
+            {
+                lock (_rounds) it.Text = "Retry failed: " + Describe(ex);
+                Log($"[{it.Path}] Retry failed lỗi: {Describe(ex)}", LogKind.Error);
+            }
+            finally { gate.Release(); }
+        }));
+        SavePipes(wsx.Id); SendPipes(wsx.Id); WakePipes();
+    }
+
     /// <summary>Chạy lại: pipeline mới trên cùng branch.</summary>
     private void PipeRetry(JsonNode m)
     {

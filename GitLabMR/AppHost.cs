@@ -197,6 +197,12 @@ public sealed partial class AppHost
                 case "pipeRetry":
                     PipeRetry(m);
                     break;
+                case "jobRetry":
+                    await PipeJobRetryAsync(m);
+                    break;
+                case "pipeRetryFailed":
+                    await PipeRetryFailedAsync(m);
+                    break;
                 case "pipeRefresh":
                     PipeRefresh(m);
                     break;
