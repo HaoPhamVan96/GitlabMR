@@ -189,7 +189,7 @@ public sealed partial class AppHost
         Send(new { type = "branches", branches = _cfg.BranchHistory });
         var round = new PipeRound
         {
-            Title = $"New · {refName}",
+            Title = $"New pipeline · {refName}",
             Items = targets.Select(p => new PipeItem { ProjectId = p.Id, Path = p.PathWithNamespace, Kind = "run", Ref = refName, Status = "creating", Text = "Creating…" }).ToList(),
         };
         AddRound(ws, round);
@@ -212,8 +212,8 @@ public sealed partial class AppHost
                 else
                 {
                     var pl = await gl.CreatePipelineAsync(it.ProjectId, it.Ref!, _life.Token);
-                    lock (_rounds) { it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"#{pl.Id} · {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
-                    Log($"[{it.Path}] Pipeline #{pl.Id} trên {it.Ref} {pl.WebUrl}", LogKind.Success);
+                    lock (_rounds) { it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"#{pl.Num} · {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
+                    Log($"[{it.Path}] Pipeline #{pl.Num} trên {it.Ref} {pl.WebUrl}", LogKind.Success);
                 }
             }
             catch (OperationCanceledException) { }
@@ -412,14 +412,14 @@ public sealed partial class AppHost
         if (!st.IsConnected) throw new GitLabException("Kết nối trước đã.");
         var refName = Str(m, "ref");
         if (refName.Length == 0) throw new GitLabException("Nhập branch của pipeline cần tìm.");
-        var days = Math.Clamp((int?)m["days"] ?? 14, 1, 365);
+        var days = Math.Clamp((int?)m["days"] ?? 3, 1, 365);
         var targets = Ids(m).Where(st.Projects.ContainsKey).Select(id => st.Projects[id]).ToList();
         if (targets.Count == 0) throw new GitLabException("Chưa chọn project nào.");
         _cfg.RememberBranch(refName);
         TrySave();
         var round = new PipeRound
         {
-            Title = $"Old · {refName} ({days}d)",
+            Title = $"Old pipeline · {refName} ({days}d)",
             Items = targets.Select(p => new PipeItem { ProjectId = p.Id, Path = p.PathWithNamespace, Kind = "run", Ref = refName, Status = "finding", Text = "Finding…" }).ToList(),
         };
         AddRound(ws, round);
@@ -453,7 +453,7 @@ public sealed partial class AppHost
                 {
                     var eff = EffectiveStatus(pl.Status, jobs);
                     it.Pid = pl.Id; it.Status = eff; it.Url = pl.WebUrl; it.Jobs = jobs;
-                    it.Text = $"#{pl.Id} · {pl.Ref}" + (pl.CreatedAt is { } c ? $" · {c.ToLocalTime():dd/MM HH:mm}" : "");
+                    it.Text = $"#{pl.Num} · {pl.Ref}" + (pl.CreatedAt is { } c ? $" · {c.ToLocalTime():dd/MM HH:mm}" : "");
                     it.Started = pl.StartedAt ?? pl.CreatedAt;
                     it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } s0 ? (fin - s0).TotalSeconds : null);
                     it.Done = UiPipeDone.Contains(eff);
@@ -583,7 +583,7 @@ public sealed partial class AppHost
         if (it.Kind == "run" && it.Pid is { } runId)
         {
             pl = await gl.GetPipelineAsync(it.ProjectId, runId, ct);
-            text = $"#{pl.Id} · {pl.Ref}";
+            text = $"#{pl.Num} · {pl.Ref}";
             final = UiPipeDone.Contains(pl.Status);
         }
         else
@@ -605,7 +605,7 @@ public sealed partial class AppHost
                     return;
                 }
                 pl = await gl.GetPipelineAsync(it.ProjectId, pl.Id, ct); // lấy đủ giờ chạy
-                text = $"#{pl.Id} · {pl.Ref} (merged)";
+                text = $"#{pl.Num} · {pl.Ref} (merged)";
                 final = UiPipeDone.Contains(pl.Status);
             }
             else if (mr.State is "closed" or "locked") { it.Status = "none"; it.Text = $"MR {mr.State}"; it.Url = it.MrUrl; it.Final = true; return; }
@@ -622,7 +622,7 @@ public sealed partial class AppHost
                 pl = await gl.GetPipelineAsync(it.ProjectId, hp.Id, ct);
                 // Chờ auto-merge: pipeline MR pass rồi còn pipeline trên branch đích sau khi merge
                 final = UiPipeDone.Contains(pl.Status) && (it.Outcome != nameof(MrOutcome.AutoMerge) || pl.Status != "success");
-                text = !final && pl.Status == "success" ? $"#{pl.Id} · MR passed, waiting auto-merge" : $"#{pl.Id} · MR";
+                text = !final && pl.Status == "success" ? $"#{pl.Num} · MR passed, waiting auto-merge" : $"#{pl.Num} · MR";
             }
         }
 

@@ -17,6 +17,8 @@ public sealed class Workspace
     /// <summary>Token đã bảo vệ (Platform.ProtectToken): Windows DPAPI, macOS Keychain.</summary>
     public string? Token { get; set; }
     public bool IgnoreSsl { get; set; }
+    /// <summary>Token GitLab chỉ có scope đọc (không có "api"): ẩn / chặn mọi nút ghi (tạo MR, merge, pipeline…). Cập nhật mỗi lần kết nối.</summary>
+    public bool ReadOnly { get; set; }
     public List<string> Favorites { get; set; } = new();
     public List<string> Selected { get; set; } = new();
     public string? SourceBranch { get; set; }

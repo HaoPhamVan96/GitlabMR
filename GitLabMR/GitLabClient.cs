@@ -146,9 +146,14 @@ public sealed class GlMergeRequest
     public GlPipeline? HeadPipeline { get; set; }
 }
 
+public sealed class GlTokenInfo { public List<string> Scopes { get; set; } = new(); }
+
 public sealed class GlPipeline
 {
     public long Id { get; set; }
+    /// <summary>Số thứ tự trong project (cái "#123" hiện trên giao diện GitLab); Id là số toàn máy chủ.</summary>
+    public long? Iid { get; set; }
+    public long Num => Iid ?? Id;
     public string Status { get; set; } = "";   // created, pending, running, success, failed, canceled, skipped, manual…
     public string Ref { get; set; } = "";
     public string Sha { get; set; } = "";
@@ -213,6 +218,13 @@ public sealed class GitLabClient : IBranchApi
 
     public Task<GlUser> GetCurrentUserAsync(CancellationToken ct) =>
         SendAsync<GlUser>(HttpMethod.Get, "user", null, ct);
+
+    /// <summary>Scope của token (personal/project/group access token). null = không đọc được (token OAuth, GitLab cũ…): coi như đủ quyền.</summary>
+    public async Task<List<string>?> GetTokenScopesAsync(CancellationToken ct)
+    {
+        try { return (await SendAsync<GlTokenInfo>(HttpMethod.Get, "personal_access_tokens/self", null, ct)).Scopes; }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+    }
 
     public Task<GlProject> GetProjectAsync(string path, CancellationToken ct) =>
         SendAsync<GlProject>(HttpMethod.Get, $"projects/{Esc(path)}", null, ct);

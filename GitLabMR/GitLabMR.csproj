@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GitLabMR</AssemblyName>
     <RootNamespace>GitLabMR</RootNamespace>
-    <Version>1.9.39</Version>
+    <Version>1.9.40</Version>
     <ApplicationIcon>assets/icon.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>

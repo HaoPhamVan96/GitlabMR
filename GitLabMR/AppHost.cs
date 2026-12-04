@@ -151,6 +151,11 @@ public sealed partial class AppHost
         {
             var mtype = (string?)m["type"];
             // Khoá app: thao tác nhạy cảm phải qua xác thực của máy (xem AppLock.cs)
+            if (_ws.ReadOnly && mtype != null && IsWriteMessage(mtype, m))
+            {
+                Send(new { type = "error", text = "Token của workspace này chỉ có quyền đọc, không thực hiện được thao tác ghi." });
+                return;
+            }
             if (mtype != null && mtype is not "ready" && !await GateAsync(mtype, m)) return;
             if (mtype is "unlock" or "lockNow" or "lockTest" or "lockSave" or "authReply") { await LockMessageAsync(mtype, m); return; }
             switch (mtype)
@@ -299,6 +304,14 @@ public sealed partial class AppHost
             Send(new { type = "error", text = Describe(ex) });
         }
     }
+
+    /// <summary>Thao tác ghi lên GitLab: bị chặn khi workspace dùng token chỉ đọc.</summary>
+    private static bool IsWriteMessage(string type, JsonNode m) => type switch
+    {
+        "run" => !Bool(m, "dryRun"),
+        "schedAdd" or "schedRun" or "proxyPush" or "pipeRun" or "pipeRetry" or "jobRetry" or "pipeRetryFailed" or "pipeRerun" or "pipeCancel" => true,
+        _ => false,
+    };
 
     private static string Str(JsonNode m, string key) => ((string?)m[key] ?? "").Trim();
     private static bool Bool(JsonNode m, string key) => m[key] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
@@ -500,6 +513,7 @@ public sealed partial class AppHost
         ws.Name = name.Length > 0 ? name : (ws.Name.StartsWith("Workspace") ? result.DefaultName : ws.Name);
         ws.Sources = lines;
         ws.IgnoreSsl = ignoreSsl;
+        ws.ReadOnly = result.ReadOnly;
         if (kind == "gerrit") { ws.Username = result.Login; ws.Mode = "branch"; }
         AppConfig.SetToken(ws, token);
         TrySave();
@@ -523,7 +537,7 @@ public sealed partial class AppHost
         if (tickedIds.Count > 0) await LoadBranchesAsync(tickedIds, ct);
     }
 
-    private sealed record ConnectResult(List<GlProject> Projects, int Hidden, string Host, string User, string Login, string DefaultName);
+    private sealed record ConnectResult(List<GlProject> Projects, int Hidden, string Host, string User, string Login, string DefaultName, bool ReadOnly = false);
 
     private async Task<ConnectResult> ConnectGitLabAsync(WsState st, Workspace ws, string name, List<string> lines,
         string token, bool ignoreSsl, CancellationToken ct)
@@ -543,6 +557,9 @@ public sealed partial class AppHost
         var gl = EnsureClient(st, $"gitlab|{first.BaseUrl}|{token}|{ignoreSsl}", () => new GitLabClient(first.BaseUrl, token, ignoreSsl));
         Log($"[{(name.Length > 0 ? name : ws.Name)}] Kết nối GitLab {first.BaseUrl} …", LogKind.Info);
         var user = await gl.GetCurrentUserAsync(ct);
+        var scopes = await gl.GetTokenScopesAsync(ct);
+        var readOnly = scopes is { Count: > 0 } && !scopes.Contains("api");
+        if (readOnly) Log($"[{ws.Name}] Token chỉ đọc ({string.Join(", ", scopes!)}): ẩn các nút tạo MR / merge / pipeline.", LogKind.Warn);
 
         var all = new Dictionary<long, GlProject>();
         var hidden = 0;
@@ -557,7 +574,7 @@ public sealed partial class AppHost
             foreach (var p in list) all[p.Id] = p;
             Log($"{r.Path}: {list.Count} project", LogKind.Info);
         }
-        return new ConnectResult(all.Values.ToList(), hidden, first.Host, user.Username, user.Username, first.Path.Split('/')[^1]);
+        return new ConnectResult(all.Values.ToList(), hidden, first.Host, user.Username, user.Username, first.Path.Split('/')[^1], readOnly);
     }
 
     private async Task<ConnectResult> ConnectGerritAsync(WsState st, Workspace ws, string name, List<string> lines,
@@ -628,6 +645,7 @@ public sealed partial class AppHost
         {
             type = "connected",
             wsId = ws.Id,
+            readOnly = ws.ReadOnly,
             host = st.Host,
             user = st.User,
             hidden = st.Hidden,

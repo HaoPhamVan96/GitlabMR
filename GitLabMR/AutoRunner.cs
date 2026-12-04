@@ -936,15 +936,15 @@ public sealed partial class AppHost
                         a.Pipes.Remove(w);
                         await NotifyAsync(ws, "Pipeline: quá 3 giờ chưa xong", $"{w.Label}\nTrạng thái:{pl?.Status ?? "không thấy pipeline"}", pl?.WebUrl ?? w.MrUrl, pending: true);
                     }
-                    else if (pl != null) Once(a, $"pipe|{pl.Id}|{pl.Status}", $"[Auto {ws.Name}] {w.Label}: pipeline #{pl.Id} {pl.Status}…", LogKind.Info);
+                    else if (pl != null) Once(a, $"pipe|{pl.Id}|{pl.Status}", $"[Auto {ws.Name}] {w.Label}: pipeline #{pl.Num} {pl.Status}…", LogKind.Info);
                     continue;
                 }
 
                 a.Pipes.Remove(w);
-                var text = $"{w.Label}\nGerrit{w.Changes} · pipeline #{pl.Id} trên {pl.Ref}";
+                var text = $"{w.Label}\nGerrit{w.Changes} · pipeline #{pl.Num} trên {pl.Ref}";
                 if (pl.Status == "success")
                 {
-                    Log($"[Auto {ws.Name}] {w.Label}: pipeline #{pl.Id} pass {pl.WebUrl}", LogKind.Success);
+                    Log($"[Auto {ws.Name}] {w.Label}: pipeline #{pl.Num} pass {pl.WebUrl}", LogKind.Success);
                     // Có theo dõi Argo: chưa nhắn, đợi pod chạy / lỗi rồi nhắn 1 tin (đỡ tốn lượt Zalo)
                     if (!AddDeployWatches(ws, a, p, pl, w.Label))
                         await NotifyAsync(ws, "Pipeline pass – build xong", text, pl.WebUrl);
