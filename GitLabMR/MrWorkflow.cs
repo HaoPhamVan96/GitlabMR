@@ -6,7 +6,7 @@ public enum LogKind { Info, Success, Warn, Error }
 
 public enum MrOutcome
 {
-    Ready, NoChanges, MissingBranch, AlreadyOpen, Created, Merged, AutoMerge, NotMerged, BranchCreated, BranchExists, Failed,
+    Ready, Conflict, NoChanges, MissingBranch, AlreadyOpen, Created, Merged, AutoMerge, NotMerged, BranchCreated, BranchExists, Failed,
     /// <summary>Đã chạy pipeline mới.</summary>
     PipelineCreated,
     /// <summary>Gerrit: đã +2 và submit.</summary>
@@ -97,8 +97,32 @@ public static class MrWorkflow
         var open = await openTask;
 
         if (cmp.Commits.Count == 0) return new(MrOutcome.NoChanges, "Không có commit mới");
-        if (open != null) return new(MrOutcome.AlreadyOpen, $"Đã có MR !{open.Iid} đang mở ({cmp.Commits.Count} commit)", open.WebUrl);
-        return new(MrOutcome.Ready, $"Sẵn sàng — {cmp.Commits.Count} commit");
+
+        // Conflict: MR đang mở thì GitLab đã tính; chưa có MR thì so file 2 bên cùng sửa kể từ merge-base (không cần tạo gì)
+        string[] clash = Array.Empty<string>();
+        bool? clean = null;
+        if (open is { HasConflicts: true } || open?.DetailedMergeStatus == "conflict") clash = new[] { "xem MR" };
+        else if (open?.DetailedMergeStatus == "mergeable") clean = true;
+        else
+        {
+            try
+            {
+                var back = await gl.CompareAsync(p.Id, source, target, ct); // commit/diff có ở target mà source chưa có
+                if (back.Commits.Count == 0) clean = true;                  // source đã chứa target: fast-forward, không thể conflict
+                else
+                {
+                    var mine = cmp.Diffs.Select(d => d.NewPath).ToHashSet();
+                    clash = back.Diffs.Select(d => d.NewPath).Where(mine.Contains).Distinct().Take(4).ToArray();
+                    clean = clash.Length == 0;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { /* không so được: bỏ qua phần conflict */ }
+        }
+        if (clash.Length > 0)
+            return new(MrOutcome.Conflict, $"Có thể conflict: cùng sửa {string.Join(", ", clash)} ({cmp.Commits.Count} commit)", open?.WebUrl);
+        var ok = clean == true ? " · không conflict" : "";
+        if (open != null) return new(MrOutcome.AlreadyOpen, $"Đã có MR !{open.Iid} đang mở ({cmp.Commits.Count} commit{ok})", open.WebUrl);
+        return new(MrOutcome.Ready, $"✓ Sẵn sàng — {cmp.Commits.Count} commit{ok}");
     }
 
     public static async Task<MrResult> RunAsync(GitLabClient gl, GlProject p, MrOptions o,

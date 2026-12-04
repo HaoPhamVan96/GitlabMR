@@ -793,8 +793,8 @@ const inTab = p => S.tab === 'all' || p.fav;
 const tabProjects = () => S.projects.filter(inTab);
 const chosen = () => S.projects.filter(p => inTab(p) && S.sel.has(p.id));
 
-const CLS = { PipelineCreated: 'done', Ready: 'ok', Created: 'ok', AutoMerge: 'ok', Merged: 'done', NoChanges: 'mute', AlreadyOpen: 'info', MissingBranch: 'warn', NotMerged: 'warn', BranchCreated: 'done', BranchExists: 'mute', Failed: 'err', Submitted: 'done', Approved: 'warn' };
-const LABEL = { PipelineCreated: 'Đã chạy pipeline', Ready: 'Sẵn sàng', Created: 'Đã tạo', AutoMerge: 'Auto-merge', Merged: 'Đã merge', NoChanges: 'Không đổi', AlreadyOpen: 'MR có sẵn', MissingBranch: 'Thiếu branch', NotMerged: 'Chưa merge', BranchCreated: 'Đã tạo branch', BranchExists: 'Đã có branch', Failed: 'Lỗi', Submitted: 'Đã submit', Approved: '+2, chưa submit' };
+const CLS = { PipelineCreated: 'done', Conflict: 'warn', Ready: 'ok', Created: 'ok', AutoMerge: 'ok', Merged: 'done', NoChanges: 'mute', AlreadyOpen: 'info', MissingBranch: 'warn', NotMerged: 'warn', BranchCreated: 'done', BranchExists: 'mute', Failed: 'err', Submitted: 'done', Approved: 'warn' };
+const LABEL = { PipelineCreated: 'Đã chạy pipeline', Conflict: 'Có thể conflict', Ready: 'Sẵn sàng', Created: 'Đã tạo', AutoMerge: 'Auto-merge', Merged: 'Đã merge', NoChanges: 'Không đổi', AlreadyOpen: 'MR có sẵn', MissingBranch: 'Thiếu branch', NotMerged: 'Chưa merge', BranchCreated: 'Đã tạo branch', BranchExists: 'Đã có branch', Failed: 'Lỗi', Submitted: 'Đã submit', Approved: '+2, chưa submit' };
 // Gerrit + chế độ MR = duyệt change: tải change đang mở của repo đã tick, tick change rồi Submit (tự +2)
 const review = () => S.kind === 'gerrit' && S.mode === 'mr';
 S.kindDraft = {}; // link đang nhập theo từng loại server (GitLab / Gerrit) khi đổi loại trong cài đặt
@@ -1682,7 +1682,7 @@ function setBusy(b) {
   counts();
 }
 function showSummary(counts, dryRun) {
-  const order = ['PipelineCreated', 'Submitted', 'Merged', 'Created', 'AutoMerge', 'BranchCreated', 'Ready', 'AlreadyOpen', 'BranchExists', 'Approved', 'NotMerged', 'MissingBranch', 'NoChanges', 'Failed'];
+  const order = ['PipelineCreated', 'Submitted', 'Merged', 'Created', 'AutoMerge', 'BranchCreated', 'Ready', 'Conflict', 'AlreadyOpen', 'BranchExists', 'Approved', 'NotMerged', 'MissingBranch', 'NoChanges', 'Failed'];
   $('#sum').innerHTML = order.filter(k => counts[k]).map(k => `<span class="st st-${CLS[k]}">${counts[k]} ${LABEL[k]}</span>`).join('');
   $('#pickReady').hidden = !(dryRun && counts.Ready);
 }
