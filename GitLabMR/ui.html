@@ -521,6 +521,8 @@ body.locked .toast{z-index:1100}
 <div id="pipesp" class="card logp" hidden>
   <div class="hd">Pipeline <span id="pipeSum" class="hint2" style="margin-left:8px;font-weight:400"></span>
     <span style="flex:1"></span>
+    <input id="pipeNotify" class="in" spellcheck="false" autocomplete="off" placeholder="branch" title="Báo toast + Zalo (cấu hình Zalo chung của Auto) khi pipeline xong ở các branch này, kể cả pipeline do người khác chạy (theo dõi các repo ★ của workspace). Cách nhau dấu phẩy, để trống = tắt." style="width:92px;height:28px;margin-right:6px">
+    <input id="pipeWin" class="in" spellcheck="false" autocomplete="off" placeholder="19:30-23:30" title="Khung giờ quét pipeline cho các branch bên cạnh (vd 19:30-23:30, qua nửa đêm được). Trong khung: repo nào đã thấy pipeline thì theo dõi tới khi xong rồi thôi quét repo đó tới hôm sau. Để trống = quét cả ngày." style="width:92px;height:28px;margin-right:6px">
     <span id="pipeFor" class="hint2" style="margin-right:6px;white-space:nowrap"></span>
     <input id="pipeRef" class="in" list="pipeList" placeholder="branch, e.g. testing2" spellcheck="false" autocomplete="off" style="width:170px;height:28px">
     <datalist id="pipeList"></datalist>
@@ -1836,6 +1838,8 @@ const H = {
   sched(d) { S.sched = d.items || []; renderSched(); },
   init(d) {
     S.history = d.branches || [];
+    $('#pipeNotify').value = d.pipeNotify ?? 'prod';
+    $('#pipeWin').value = d.pipeWindow ?? '';
     fillBranches();
     $('#title').value = d.title || ''; $('#merge').checked = !!d.merge; $('#autoMerge').checked = !!d.autoMerge;
     $('#removeSource').checked = !!d.removeSource; $('#squash').checked = !!d.squash;
@@ -2486,6 +2490,7 @@ $('#pipeImport').onclick = () => {
 };
 $('#pipeRef').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pipeRunNew(); } });
 $('#pipeClear').onclick = () => send('pipeClear');
+$('#pipeNotify').onchange = $('#pipeWin').onchange = () => send('pipeNotify', { branches: $('#pipeNotify').value.trim(), window: $('#pipeWin').value.trim() });
 $('#pipeRefresh').onclick = () => send('pipeRefresh', { scope: 'all' });
 $('#pipeBody').addEventListener('change', e => {
   if (!e.target.matches('.rr-only')) return;

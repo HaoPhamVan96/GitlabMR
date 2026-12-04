@@ -145,6 +145,10 @@ public sealed class AppConfig
     public LockConfig Lock { get; set; } = new();
 
     public List<string> BranchHistory { get; set; } = new() { "develop", "pre-uat", "uat", "staging", "master", "main" };
+    /// <summary>Panel Pipeline: báo (toast + Zalo chung của Auto) khi pipeline xong ở các branch này, cách nhau dấu phẩy. Rỗng = tắt.</summary>
+    public string PipeNotify { get; set; } = "prod";
+    /// <summary>Khung giờ quét pipeline của PipeNotify, dạng "19:30-23:30" (qua nửa đêm được). Trống = quét cả ngày.</summary>
+    public string PipeNotifyWindow { get; set; } = "";
     public string TitleTemplate { get; set; } = "Merge branch '{source}' into '{target}'";
 
     /// <summary>Ẩn project có đường dẫn chứa một trong các chuỗi này khi lấy cả group (không phân biệt hoa thường).</summary>

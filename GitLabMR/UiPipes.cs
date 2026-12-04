@@ -45,6 +45,8 @@ public sealed partial class AppHost
         /// <summary>Lúc phát hiện pipeline fail (để tự kiểm tra lại nhẹ nhàng, phòng khi retry trên web GitLab).</summary>
         public DateTime? FailSince { get; set; }
         public DateTime? Checked { get; set; }
+        /// <summary>Đã báo "pipeline xong" cho dòng này (theo branch trong cấu hình PipeNotify).</summary>
+        public bool Notified { get; set; }
     }
 
     private const int MaxRounds = 12;
@@ -549,6 +551,8 @@ public sealed partial class AppHost
                     if (pendingFail > 0) watching = true;
                     if (live.Count == 0) continue;
                     if (live.Any(i => !i.Final)) busy = true;
+                    HashSet<PipeItem> before;
+                    lock (_rounds) before = live.Where(i => !i.Final).ToHashSet();
                     var gl = PipeGl(ws);
                     if (gl == null) continue;
                     // Hỏi GitLab song song (mỗi repo ~4–5 request): lần lượt thì nhiều repo mất cả chục giây mỗi vòng
@@ -576,11 +580,152 @@ public sealed partial class AppHost
                     catch (OperationCanceledException) { return; }
                     SavePipes(ws.Id);
                     SendPipes(ws.Id);
+                    try { await NotifyPipeDoneAsync(ws, before); } catch (Exception ex) { Log($"[Pipeline] Không báo được: {Describe(ex)}", LogKind.Warn); }
                 }
                 try { await _pipeWake.WaitAsync(busy ? UiPipeEvery : watching ? TimeSpan.FromSeconds(30) : TimeSpan.FromMinutes(5), _life.Token); }
                 catch (OperationCanceledException) { return; }
             }
         });
+    }
+
+    /// <summary>
+    /// Pipeline xong ở branch cần theo dõi (cấu hình chung PipeNotify, mặc định prod): mỗi lượt báo 1 tin khi mọi repo của branch đó đã xong.
+    /// Báo toast + Zalo chung của Auto. Chỉ cửa sổ giữ khoá Auto báo Zalo (tránh 2 cửa sổ báo đôi).
+    /// </summary>
+    private async Task NotifyPipeDoneAsync(Workspace ws, HashSet<PipeItem> before)
+    {
+        var branches = _cfg.PipeNotify.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (branches.Count == 0 || before.Count == 0) return;
+        var msgs = new List<(string Title, string Text, string? Url, bool Bad)>();
+        lock (_rounds)
+        {
+            foreach (var r in RoundsOf(ws.Id))
+            {
+                var mine = r.Items.Where(i => i.Pid != null && !i.Notified && i.Ref != null && branches.Contains(i.Ref)).ToList();
+                if (mine.Count == 0 || !mine.All(i => i.Final)) continue;
+                // Lượt tự theo dõi (người khác build): đợi thêm chút phòng repo khác của cùng đợt build chưa kịp hiện
+                if (r.Group?.StartsWith("watch|") == true && DateTime.Now - mine.Max(i => i.Since) < TimeSpan.FromSeconds(90)) continue;
+                if (!mine.Any(before.Contains)) continue;      // không có dòng nào vừa xong ở vòng này (vd lượt cũ nạp lại từ file)
+                foreach (var i in mine) i.Notified = true;
+                var bad = mine.Count(i => i.Status is "failed" or "error");
+                var lines = mine.OrderByDescending(i => i.Status is "failed" or "error").Select(i =>
+                {
+                    var icon = i.Status == "success" ? "✓" : i.Status is "failed" or "error" ? "✗" : "⊘";
+                    var shortName = i.Path.Contains('/') ? i.Path[(i.Path.LastIndexOf('/') + 1)..] : i.Path;
+                    var failedJobs = i.Status == "failed" && i.Jobs != null
+                        ? " – " + string.Join(", ", i.Jobs.Where(j => (string?)j["st"] == "failed" && j["af"]?.GetValue<bool>() != true).Select(j => (string?)j["n"]).Take(3))
+                        : "";
+                    var dur = i.Duration is { } d ? $" ({(d < 60 ? $"{d:0}s" : $"{(int)(d / 60)}m{(int)(d % 60):00}s")})" : "";
+                    return $"{icon} {shortName} {i.Text.Split(' ')[0]} {i.Status}{dur}{failedJobs}";
+                });
+                var branch = mine[0].Ref!;
+                var title = bad > 0 ? $"Pipeline {branch}: {bad}/{mine.Count} fail" : $"Pipeline {branch} xong ({mine.Count} repo)";
+                msgs.Add((title, r.Title + "\n" + string.Join("\n", lines), mine.FirstOrDefault(i => i.Status is "failed" or "error")?.Url ?? mine[0].Url, bad > 0));
+            }
+        }
+        foreach (var m in msgs)
+        {
+            Send(new { type = "toast", text = m.Title, err = m.Bad });
+            if (!AutoOwner()) continue;
+            var gw = ZaloWsFor(ws);
+            if (gw != null) await ChannelsAsync(gw, m.Title, m.Text, m.Url, m.Bad, m.Bad ? "❌" : "✅", m.Bad);
+        }
+        if (msgs.Count > 0) SavePipes(ws.Id);
+    }
+
+    // ---------------------------------------------------------------- tự theo dõi branch (vd prod do đội khác build)
+    private bool _bwLoop;
+    private readonly Dictionary<string, long> _bwSeen = new();
+
+    /// <summary>
+    /// Branch trong PipeNotify (vd prod): mỗi phút hỏi pipeline mới nhất của các repo ★ (favorite) trong từng workspace GitLab.
+    /// Thấy pipeline mới (kể cả do người khác chạy, token chỉ đọc cũng được) thì thêm vào panel Pipeline,
+    /// vòng theo dõi lo phần còn lại và báo toast + Zalo khi cả đợt xong. Chỉ cửa sổ giữ khoá Auto chạy.
+    /// </summary>
+    private void StartBranchWatch()
+    {
+        if (_bwLoop) return;
+        _bwLoop = true;
+        _ = Task.Run(async () =>
+        {
+            while (!_life.IsCancellationRequested)
+            {
+                try { await BranchWatchTickAsync(); } catch (OperationCanceledException) { return; } catch (Exception ex) { Log($"[Pipeline] Theo dõi branch lỗi: {Describe(ex)}", LogKind.Warn); }
+                try { await Task.Delay(TimeSpan.FromSeconds(60), _life.Token); } catch { return; }
+            }
+        });
+    }
+
+    // repo|branch đã thấy pipeline trong khung giờ hôm nay → thôi quét tới ngày mai (chỉ dùng khi có khung giờ)
+    private readonly HashSet<string> _bwDone = new();
+
+    /// <summary>Khung "HH:mm-HH:mm" (qua nửa đêm được). Trống / sai định dạng = cả ngày. Trả về giờ bắt đầu của lần khung gần nhất đã mở.</summary>
+    private static bool InWatchWindow(string win, out DateTime windowStart)
+    {
+        windowStart = DateTime.Today;
+        var p = win.Split('-', StringSplitOptions.TrimEntries);
+        if (p.Length != 2 || !TimeSpan.TryParse(p[0], out var a) || !TimeSpan.TryParse(p[1], out var b)) return true;
+        var now = DateTime.Now.TimeOfDay;
+        bool inside = a <= b ? now >= a && now < b : now >= a || now < b;
+        windowStart = DateTime.Today + a;
+        if (a > b && now < b) windowStart -= TimeSpan.FromDays(1);
+        return inside;
+    }
+
+    private async Task BranchWatchTickAsync()
+    {
+        var branches = _cfg.PipeNotify.Split(new[] { ',', ';', ' ' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+        if (branches.Count == 0 || !AutoOwner()) return;
+        var win = _cfg.PipeNotifyWindow;
+        var hasWin = !string.IsNullOrWhiteSpace(win);
+        var inWin = InWatchWindow(win, out var winStart);
+        if (hasWin && !inWin) { lock (_bwSeen) _bwDone.Clear(); return; }
+        foreach (var ws in _cfg.Workspaces.Where(w => w.Kind == "gitlab" && w.Favorites.Count > 0).ToList())
+        {
+            var gl = PipeGl(ws);
+            var cache = WsCache.Load(ws.Id);
+            if (gl == null || cache == null) continue;
+            var favs = ws.Favorites.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var repos = cache.Projects.Where(p => favs.Contains(p.Path)).ToList();
+            using var gate = new SemaphoreSlim(4);
+            await Task.WhenAll(repos.SelectMany(p => branches.Select(b => (p, b))).Select(async x =>
+            {
+                await gate.WaitAsync(_life.Token);
+                try
+                {
+                    var key = $"{ws.Id}|{x.p.Id}|{x.b}";
+                    if (hasWin) lock (_bwSeen) if (_bwDone.Contains(key)) return;
+                    var list = await gl.GetPipelinesByRefAsync(x.p.Id, x.b, _life.Token);
+                    var pl = list.FirstOrDefault();
+                    if (pl == null) return;
+                    bool first; long seen;
+                    lock (_bwSeen)
+                    {
+                        first = !_bwSeen.TryGetValue(key, out seen);
+                        if (!first && pl.Id <= seen) return;
+                        _bwSeen[key] = pl.Id;
+                    }
+                    // Có khung giờ: pipeline tạo trong khung hôm nay là "thoả" → theo dõi tới khi xong rồi thôi quét repo này
+                    var inThisWindow = hasWin && (pl.CreatedAt?.ToLocalTime() ?? DateTime.MinValue) >= winStart;
+                    // lần đầu thấy repo này: pipeline đã xong từ trước thì chỉ ghi nhớ, không báo
+                    if (first && UiPipeDone.Contains(pl.Status) && !inThisWindow) return;
+                    if (inThisWindow) lock (_bwSeen) _bwDone.Add(key);
+                    lock (_rounds)
+                        if (RoundsOf(ws.Id).Any(r => r.Items.Any(i => i.ProjectId == x.p.Id && i.Pid == pl.Id))) return;
+                    AddRound(ws, new PipeRound
+                    {
+                        Title = $"Watch · {x.b}",
+                        Group = $"watch|{x.b}",
+                        Items = new() { new PipeItem { ProjectId = x.p.Id, Path = x.p.Path, Kind = "run", Pid = pl.Id, Ref = x.b, Status = pl.Status, Url = pl.WebUrl, Text = $"#{pl.Num} · {x.b}", Started = pl.StartedAt ?? pl.CreatedAt } },
+                    });
+                    Log($"[Pipeline] {x.p.Path}: pipeline #{pl.Num} mới trên {x.b} ({pl.Status}) – đã thêm vào panel.", LogKind.Info);
+                }
+                catch (OperationCanceledException) { throw; }
+                catch (Exception ex) { Log($"[Pipeline] {x.p.Path}/{x.b}: {Describe(ex)}", LogKind.Warn); }
+                finally { gate.Release(); }
+            }));
+        }
     }
 
     private static async Task UpdateItemAsync(GitLabClient gl, PipeItem it, CancellationToken ct)

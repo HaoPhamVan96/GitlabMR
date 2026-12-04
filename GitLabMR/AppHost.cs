@@ -170,9 +170,16 @@ public sealed partial class AppHost
                     await SwitchAsync(_ws.Id);
                     StartAllAuto();
                     StartPipeLoop();
+                    StartBranchWatch();
                     SendProxyProfiles();
                     SendSched(true);
                     StartSchedLoop();
+                    break;
+                case "pipeNotify":
+                    _cfg.PipeNotify = Str(m, "branches");
+                    _cfg.PipeNotifyWindow = Str(m, "window").Trim();
+                    lock (_bwSeen) _bwDone.Clear();
+                    TrySave();
                     break;
                 case "schedAdd":
                     await SchedAddAsync(m);
@@ -320,6 +327,8 @@ public sealed partial class AppHost
     private void SendInit() => Send(new
     {
         type = "init",
+        pipeNotify = _cfg.PipeNotify,
+        pipeWindow = _cfg.PipeNotifyWindow,
         title = _cfg.TitleTemplate,
         merge = _cfg.Merge,
         autoMerge = _cfg.AutoMerge,
