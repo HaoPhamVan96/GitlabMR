@@ -17,7 +17,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 | `ArgoClient.cs`, `ArgoWatch.cs` | Argo CD (chỉ đọc): theo dõi deploy sau pipeline pass + canh pod liên tục |
 | `UiPipes.cs` | Panel **Pipeline**: gom theo "lượt", poll 5 giây, song song, lưu `%APPDATA%\GitLabMR\pipelines\<wsId>.json` |
 | `ProxyFlow.cs` | **Cập nhật proxy**: thả 1 file → Gerrit change → +2/Submit → chờ sync → merge GitLab → pipeline (chạy song song nhiều repo) |
-| `ScheduleMerge.cs` | **Hẹn giờ merge** (nút ⏰ cạnh Tạo MR): chụp repo + nguồn → đích + tuỳ chọn, lưu `%APPDATA%\GitLabMR\scheduled.json`, vòng 10 giây chạy đúng giờ (chỉ cửa sổ giữ khoá Auto), repo có commit mới sau lúc hẹn thì bỏ qua, trễ ≤ 10 phút tự chạy / hơn thì hỏi, nhắc Zalo trước 5 phút |
+| `ScheduleMerge.cs` | **Hẹn giờ merge** (nút ⏰ cạnh Tạo MR): chụp repo + nguồn → đích + tuỳ chọn, lưu `%APPDATA%\GitLabMR\scheduled.json`, vòng 10 giây chạy đúng giờ (chỉ cửa sổ giữ khoá Auto), không chặn khi source có commit mới (hẹn trước rồi đẩy thêm vẫn merge hết), trễ ≤ 10 phút tự chạy / hơn thì hỏi, nhắc Zalo trước 5 phút |
 | `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |
 | `Updater.cs` | Tự cập nhật bằng Velopack (Windows + macOS đều qua feed GitHub Releases) |
 | `AppLock.cs`, `DeviceAuth.cs` | Khoá app bằng xác thực máy (Windows Hello / mật khẩu máy; macOS Touch ID qua osascript): `GateAsync` chặn thao tác nhạy cảm trong `OnMessage` (mức 1 luôn hỏi, mức 2 nhớ vài phút), khoá khi mở app / khay / Win+L / idle. Auto vẫn chạy nền khi khoá. Lối thoát: env `GITLABMR_NOLOCK=1` |

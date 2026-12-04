@@ -6,7 +6,7 @@ namespace GitLabMR;
 /// <summary>
 /// Hẹn giờ merge: chụp lại lựa chọn trên form (repo, nguồn → đích, tuỳ chọn) rồi tự chạy đúng giờ.
 /// Lưu %APPDATA%\GitLabMR\scheduled.json (restart / cập nhật app vẫn giữ). Chỉ cửa sổ giữ khoá Auto mới chạy lịch.
-/// Trước khi merge kiểm tra lại từng repo: source có commit mới sau lúc hẹn thì bỏ qua repo đó.
+/// Merge đúng giờ theo nhánh hiện tại (hẹn trước rồi đẩy thêm commit vẫn merge hết, không chặn).
 /// </summary>
 public sealed partial class AppHost
 {
@@ -218,16 +218,6 @@ public sealed partial class AppHost
                 await gate.WaitAsync(_life.Token);
                 try
                 {
-                    if (sp.Head.Length > 0)
-                    {
-                        string now = "";
-                        try { now = (await gl.GetCommitAsync(sp.Id, j.Source, _life.Token)).Id; } catch { /* không đọc được: cứ merge */ }
-                        if (now.Length > 0 && now != sp.Head)
-                        {
-                            PLog("Source có commit mới sau lúc hẹn – bỏ qua, merge tay sau khi kiểm tra.", LogKind.Warn);
-                            return (P: p, R: new MrResult(MrOutcome.NotMerged, "Source có commit mới sau lúc hẹn – bỏ qua"), Skipped: true);
-                        }
-                    }
                     var r = await MrWorkflow.RunAsync(gl, p, opts, PLog, _life.Token);
                     return (P: p, R: r, Skipped: false);
                 }

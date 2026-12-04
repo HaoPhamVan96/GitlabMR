@@ -265,6 +265,8 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 #pipesp{flex:1.6}
 .logp .hd{display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 6px 6px 12px;border-bottom:1px solid var(--line);font-weight:600}
 .logp .hd .icon{margin-left:auto;width:26px;height:26px}
+#mPair,#mList{user-select:text;cursor:text}
+#mCopy{margin-right:auto}
 .logp pre{flex:1;margin:0;padding:8px 12px;overflow:auto;font:11.5px/1.55 "Cascadia Mono",Consolas,monospace;white-space:pre-wrap;word-break:break-word;user-select:text}
 .btn.sm{height:26px;padding:0 9px;font-size:12px;gap:5px}
 .btn .cnt{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--accent-soft);color:var(--accent);font-size:10.5px;display:inline-grid;place-items:center}
@@ -567,7 +569,7 @@ body.locked .toast{z-index:1100}
     <div id="mPair" class="pair"></div>
     <ul id="mList"></ul>
     <div id="mWarn" class="warn" hidden>Branch nguồn sẽ bị xoá sau khi merge.</div>
-    <div class="act"><button id="mNo" class="btn">Huỷ</button><button id="mYes" class="btn primary">Xác nhận</button></div>
+    <div class="act"><button id="mCopy" class="btn" title="Sao chép danh sách repo">Sao chép</button><button id="mNo" class="btn">Huỷ</button><button id="mYes" class="btn primary">Xác nhận</button></div>
   </div>
 </div>
 
@@ -1395,6 +1397,11 @@ function run(dryRun) {
   $('#mYes').textContent = br ? 'Tạo branch' : o.merge ? 'Tạo & merge' : 'Tạo MR';
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; send('run', payload); };
+  $('#mCopy').onclick = async () => {
+    const text = list.map(p => p.ns + p.name).join('\n');
+    try { await navigator.clipboard.writeText(text); toast(`Đã chép ${list.length} repo`); }
+    catch { const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); document.execCommand('copy'); t.remove(); toast(`Đã chép ${list.length} repo`); }
+  };
 }
 /* ---------- Panel Pipeline: mỗi lượt Tạo MR / merge / Chạy pipeline 1 nhóm, chạy nền, không khoá app */
 const CHEV = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
