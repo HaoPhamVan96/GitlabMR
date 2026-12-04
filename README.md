@@ -10,11 +10,12 @@ Chạy trên **Windows** và **macOS** (.NET 8 + [Photino](https://www.tryphotin
   (vd. `peoplex` trên gitlab công ty, `peoplex2024` trên GitLab khác). Chuyển tab là hiện ngay, không tải lại.
   Bấm tab đang mở (hoặc nút ⚙ bên phải) để sửa tên, link, token hoặc xoá workspace.
 - Trong 1 workspace nhập **nhiều group / repo** (mỗi dòng 1 link, nút **+** để thêm) + Personal Access Token (scope `api`) → app gộp tất cả project, bỏ trùng.
+  Token chỉ có scope `read_api` (không có `api`) thì workspace đó chạy chế độ **Read-only**: hiện nhãn Read-only, ẩn và chặn Tạo MR / merge / Hẹn giờ / pipeline mới / retry / cancel; vẫn xem được repo, Kiểm tra và pipeline.
   Group thì lấy hết project bên trong kể cả subgroup; nếu bạn chỉ là member của subgroup/project con (API group trả 404) app vẫn tự tìm project theo quyền Developer+.
 - Tab **Favorite / All**: bấm ☆ để lưu repo hay dùng, mở app là vào thẳng Favorite. ☆ và checkbox độc lập: ☆ chỉ đánh dấu yêu thích, checkbox mới là chọn repo để chạy (cả hai đều được lưu riêng).
 - Ẩn sẵn các project library/shared (cấu hình `Exclude` trong config).
 - Gợi ý branch thật từ GitLab kèm số project có branch đó (`pre-uat · 12/14 project`), nút ⟳ để tải lại.
-- **Kiểm tra** (dry-run): báo từng project Sẵn sàng / Không có thay đổi / Thiếu branch / Đã có MR.
+- **Kiểm tra** (dry-run): báo từng project Sẵn sàng (✓ không conflict) / Có thể conflict (cùng sửa file với branch đích, hoặc MR đang mở có conflict) / Không có thay đổi / Thiếu branch / Đã có MR.
 - **Tạo MR** hoặc **Tạo & merge**: dùng lại MR đang mở nếu có, chờ GitLab check mergeable rồi merge;
   pipeline đang chạy thì có thể bật auto-merge. Không merge được thì ghi rõ lý do (conflict, chưa approve, draft…).
 - **Tạo branch hàng loạt** (chế độ **Branch** trên thanh): nhập branch gốc (vd `prod`) và tên mới (vd `feature/jwt`) → tạo cho mọi repo đã tick; repo thiếu branch gốc hoặc đã có branch đó thì bỏ qua.

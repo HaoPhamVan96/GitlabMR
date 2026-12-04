@@ -557,9 +557,11 @@ public sealed partial class AppHost
         var gl = EnsureClient(st, $"gitlab|{first.BaseUrl}|{token}|{ignoreSsl}", () => new GitLabClient(first.BaseUrl, token, ignoreSsl));
         Log($"[{(name.Length > 0 ? name : ws.Name)}] Kết nối GitLab {first.BaseUrl} …", LogKind.Info);
         var user = await gl.GetCurrentUserAsync(ct);
-        var scopes = await gl.GetTokenScopesAsync(ct);
+        var (scopes, scopeErr) = await gl.GetTokenScopesAsync(ct);
         var readOnly = scopes is { Count: > 0 } && !scopes.Contains("api");
         if (readOnly) Log($"[{ws.Name}] Token chỉ đọc ({string.Join(", ", scopes!)}): ẩn các nút tạo MR / merge / pipeline.", LogKind.Warn);
+        else if (scopes == null) Log($"[{ws.Name}] Không đọc được scope của token ({scopeErr}) – coi như đủ quyền, không ẩn nút nào.", LogKind.Warn);
+        else Log($"[{ws.Name}] Token có scope: {string.Join(", ", scopes)}", LogKind.Info);
 
         var all = new Dictionary<long, GlProject>();
         var hidden = 0;

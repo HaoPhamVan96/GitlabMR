@@ -230,7 +230,9 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .fgrp button:last-child{border-right:0}
 .fgrp button:hover{background:var(--hover)} .fgrp button.on{background:var(--accent-soft);color:var(--accent)}
 .fgrp svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:2}
+.fgrp .cnt{padding:0 6px;margin-left:3px}
 .fgrp .cnt.bad{background:var(--err);color:#fff}
+.fgrp .cnt:not(.bad){background:var(--accent);color:#fff}
 .foot{display:flex;align-items:center;gap:10px;padding:10px 14px}
 .sum{flex:1;min-width:0;display:flex;gap:6px;flex-wrap:nowrap;overflow:hidden;font-size:12px;color:var(--muted)}
 .sum .st{max-width:none}
@@ -519,6 +521,7 @@ body.locked .toast{z-index:1100}
 <div id="pipesp" class="card logp" hidden>
   <div class="hd">Pipeline <span id="pipeSum" class="hint2" style="margin-left:8px;font-weight:400"></span>
     <span style="flex:1"></span>
+    <span id="pipeFor" class="hint2" style="margin-right:6px;white-space:nowrap"></span>
     <input id="pipeRef" class="in" list="pipeList" placeholder="branch, e.g. testing2" spellcheck="false" autocomplete="off" style="width:170px;height:28px">
     <datalist id="pipeList"></datalist>
     <select id="pipeDays" class="in" style="width:96px;height:28px;margin-left:6px" title="Only pipelines created within this period"><option value="3" selected>3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></select>
@@ -1130,7 +1133,7 @@ function runLabel() {
   const label = S.mode === 'branch' ? 'Tạo branch' : $('#merge').checked ? 'Tạo & merge' : 'Tạo MR';
   $('#btnRun').textContent = label + (n ? ` (${n})` : '');
   $('#autoMerge').disabled = !$('#merge').checked;
-  $('#pipeRun').textContent = 'New pipeline' + (n ? ` (${n})` : '');
+  $('#pipeRun').textContent = 'New pipeline'; pipeForLabel();
 }
 
 /* ---------- list */
@@ -1294,7 +1297,7 @@ function updateMr() {
   if (!$('#mrp').hidden) $('#mrText').value = mrText();
 }
 function copyText(text, what) { if (!text) return; send('copy', { text }); toast(`Đã copy ${what}`); }
-const DOCK = { max: false, h: 230 };
+const DOCK = { max: false, h: Math.max(260, Math.round(innerHeight * 0.42)) };
 try { Object.assign(DOCK, JSON.parse(localStorage.getItem('dock') || '{}')); } catch {}
 function dockSave() { try { localStorage.setItem('dock', JSON.stringify({ h: DOCK.h })); } catch {} }
 function dockSync() {
@@ -1416,10 +1419,18 @@ function pipeElapsed(it) {
 }
 function roundSum(r) {
   const n = r.items.length, done = r.items.filter(i => i.final).length, fail = r.items.filter(i => i.final && ['failed', 'error'].includes(i.status)).length;
-  if (done < n) return `<span class="st st-info"><i class="spin"></i><span>${done}/${n} done</span></span>`;
-  if (fail) return `<span class="st st-err"><span>${fail} fail</span></span>`;
-  return r.items.every(i => i.status === 'success') ? '<span class="st st-ok"><span>All passed</span></span>' : '<span class="st st-mute"><span>Done</span></span>';
+  const ok = r.items.filter(i => i.status === 'success').length, other = done - fail - ok;
+  if (done === n && !fail) return r.items.every(i => i.status === 'success') ? '<span class="st st-ok"><span>All passed</span></span>' : '<span class="st st-mute"><span>Done</span></span>';
+  const parts = [];
+  if (fail) parts.push(`<span class="st st-err"><span>${fail} failed</span></span>`);
+  if (done < n) parts.push(`<span class="st st-info"><i class="spin"></i><span>${n - done} running</span></span>`);
+  if (ok) parts.push(`<span class="st st-ok"><span>${ok} pass</span></span>`);
+  if (other > 0) parts.push(`<span class="st st-mute"><span>${other} other</span></span>`);
+  return `<span style="display:inline-flex;gap:4px;align-items:center">${parts.join('')}</span>`;
 }
+/* Trong mỗi lượt: fail lên đầu, rồi đang chạy, rồi còn lại, pass cuối (giữ thứ tự cũ trong cùng nhóm) */
+const pipeRank = it => ['failed', 'error'].includes(it.status) ? 0 : !it.final ? 1 : it.status === 'success' ? 3 : 2;
+const pipeSorted = r => r.items.map((it, i) => [it, i]).sort((a, b) => pipeRank(a[0]) - pipeRank(b[0]) || a[1] - b[1]).map(x => x[0]);
 /* Chạy lại 1 step (stage) trên pipeline cũ cho nhiều repo của 1 lượt */
 S.rr = {};   // roundId -> { stage, only }
 const SKIP_ICON = '<svg viewBox="0 0 24 24"><path d="M6 5v14l9-7z"/><path d="M18 5v14"/></svg>';
@@ -1447,17 +1458,23 @@ function rrAsk(roundId, ids) {
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; send('pipeRerun', { round: roundId, stage: c.stage, only: !!c.only && !ids, ids: ids || undefined }); };
 }
+/* Nhãn cho biết 2 nút Old / New pipeline áp dụng cho các repo đang tick ở danh sách phía trên */
+function pipeForLabel() {
+  const n = chosen().length;
+  $('#pipeFor').textContent = n ? `For ${n} ticked repo${n === 1 ? '' : 's'}:` : 'Tick repos above:';
+  $('#pipeFor').hidden = S.kind === 'gerrit';
+}
 function renderPipes() {
   const live = S.rounds.reduce((a, r) => a + r.items.filter(pipeLive).length, 0);
-  $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live;
+  $('#pipeBadge').hidden = !live; $('#pipeBadge').textContent = live + ' running';
   const nbad = S.rounds.reduce((a, r) => a + r.items.filter(it => it.status === 'failed').length, 0);
   $('#pipeFail').hidden = !nbad; $('#pipeFail').textContent = nbad + ' fail';
   $('#pipeSum').textContent = live ? `${live} running` : S.rounds.length ? 'None running' : '';
-  $('#pipeRun').textContent = 'New pipeline' + (chosen().length ? ` (${chosen().length})` : '');
+  $('#pipeRun').textContent = 'New pipeline'; pipeForLabel();
   // Tab Gerrit: chỉ xem pipeline của tab GitLab liên kết, chạy pipeline mới làm ở tab GitLab
   const gl = S.kind !== 'gerrit';
   $('#pipeRef').hidden = $('#pipeImport').hidden = $('#pipeDays').hidden = !gl; $('#pipeRun').hidden = !gl || !!S.readOnly;
-  $('#pipeImport').textContent = 'Old pipeline' + (chosen().length ? ` (${chosen().length})` : '');
+  $('#pipeImport').textContent = 'Old pipeline';
   if (S.pipeVia && !gl) $('#pipeSum').textContent = `Tab ${S.pipeVia}` + ($('#pipeSum').textContent ? ' · ' + $('#pipeSum').textContent : '');
   if ($('#pipesp').hidden) return;
   if (!S.rounds.length) { $('#pipeBody').innerHTML = '<div class="pempty">No rounds yet. Merge, or enter a branch and press New pipeline / Old pipeline.</div>'; return; }
@@ -1465,9 +1482,9 @@ function renderPipes() {
     const open = S.pgOpen[r.id] ?? (ri === 0 || r.items.some(pipeLive));
     const t = new Date(r.at);
     return `<div class="pg${open ? '' : ' closed'}" data-r="${esc(r.id)}"><div class="pgh">${CHEV}<span class="tt" title="${esc(r.title)}">${esc(r.title)}</span>` +
-      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}<button class="icon" data-act="refreshRound" data-r="${esc(r.id)}" title="Refresh round" style="width:24px;height:24px">${RETRY}</button></div>` +
+      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}${!S.readOnly && rrStages(r).length ? `<button class="btn sm" data-act="rrToggle" data-r="${esc(r.id)}" title="Re-run a step or retry failed jobs for this round" style="height:24px;padding:0 8px">Re-run ${(S.rr[r.id] || {}).open ? '▴' : '▾'}</button>` : ''}<button class="icon" data-act="refreshRound" data-r="${esc(r.id)}" title="Refresh round" style="width:24px;height:24px">${RETRY}</button></div>` +
       rrBar(r) +
-      r.items.map(it => {
+      pipeSorted(r).map(it => {
         const key = r.id + ':' + it.id, i = it.path.lastIndexOf('/');
         const rsel = S.rr[r.id]?.stage;
         const acts = S.readOnly ? ((it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh">${RETRY}</button>` : '') + (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '')) : (rsel && (it.jobs || []).some(j => j.s === rsel) ? `<button class="icon" data-act="rerun" data-r="${esc(r.id)}" data-id="${it.id}" title="Re-run ${esc(rsel)} for this repo">${SKIP_ICON}</button>` : '') +
@@ -1487,7 +1504,7 @@ function rrBar(r) {
   if (!stages.length) return '';
   const c = S.rr[r.id] || {};
   const nFail = r.items.filter(it => it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af))).length;
-  if (S.readOnly) return '';
+  if (S.readOnly || !c.open) return '';
   return `<div class="rrbar" data-r="${esc(r.id)}"><span>Re-run:</span>` +
     stages.map(x => `<button class="rrchip${c.stage === x.name ? ' on' : ''}" data-stage="${esc(x.name)}" title="Re-run jobs of ${esc(x.name)}">${x.idx + 1}. ${esc(x.name)}<small>${x.n}</small></button>`).join('') +
     `<span style="flex:1"></span>` + (nFail ? `<button class="btn sm rr-failed" title="Retry failed jobs of every failed pipeline in this round">Retry failed (${nFail})</button>` : '') +
@@ -2475,6 +2492,8 @@ $('#pipeBody').addEventListener('change', e => {
   const id = e.target.closest('.rrbar').dataset.r; (S.rr[id] ||= {}).only = e.target.checked;
 });
 $('#pipeBody').addEventListener('click', e => {
+  const tg = e.target.closest('[data-act="rrToggle"]');
+  if (tg) { e.preventDefault(); e.stopPropagation(); const c = (S.rr[tg.dataset.r] ||= {}); c.open = !c.open; return renderPipes(); }
   const chip = e.target.closest('.rrchip');
   if (chip) { const id = chip.closest('.rrbar').dataset.r, c = (S.rr[id] ||= {}); c.stage = c.stage === chip.dataset.stage ? '' : chip.dataset.stage; return renderPipes(); }
   const go = e.target.closest('.rr-go');

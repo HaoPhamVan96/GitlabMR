@@ -217,6 +217,7 @@ public sealed partial class AppHost
             AddRound(g.Ws, new PipeRound
             {
                 Title = $"Proxy {fileName}: {p.Branch} → {p.Target}",
+                Group = $"proxy|{fileName}|{p.Branch}|{p.Target}",
                 Items = new() { new PipeItem { ProjectId = gp.Id, Path = gp.PathWithNamespace, Kind = "mr", MrUrl = res.Url, Outcome = res.Outcome.ToString(), Status = "wait", Text = "Đang tìm pipeline…" } },
             });
             ProxyStep(run, 4, "done", "Xem trong panel Pipeline", res.Url, change);

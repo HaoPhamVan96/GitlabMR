@@ -8,14 +8,14 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 |---|---|
 | `Program.cs` | Khởi động, single-instance (mutex), tray, đóng ✕ = ẩn xuống khay |
 | `AppHost.cs` | Cầu nối UI ↔ C#: `switch` nhận message (`run`, `autoSave`, `proxyPush`, `pipeRun`…), `Send(...)` gửi lên UI |
-| `AppConfig.cs` | Cấu hình `%APPDATA%\GitLabMR\config.json` (`Workspace`, `AutoFlow`, `ProxyProfile`, `ArgoMap`). Token lưu mã hoá (DPAPI / Keychain) |
+| `AppConfig.cs` | Cấu hình `%APPDATA%\GitLabMR\config.json` (`Workspace` – có `ReadOnly` khi token GitLab không có scope `api`, `AutoFlow`, `ProxyProfile`, `ArgoMap`). Token lưu mã hoá (DPAPI / Keychain) |
 | `AutoRunner.cs` | Auto: vòng Gerrit (+2 & submit, resolve comment, −2/+1…) + vòng GitLab (tạo/merge MR, theo dõi pipeline), thông báo Zalo (`AlertAsync` / `NotifyAsync` / `ChannelsAsync`) |
 | `GerritClient.cs`, `GitLabClient.cs`, `GerritReview.cs`, `MrWorkflow.cs` | API client + luồng tạo/merge MR |
 | `ConflictFixer.cs` | Auto-fix conflict bằng Claude Code CLI (chỉ cho branch đích `testing2`) |
 | `ZaloBot.cs`, `Zalo.cs` | Zalo Bot: gửi tin, nghe lệnh (`<branch> <OTP>`, `merge …`), bot "đanh đá" |
 | `XlsxGuard.cs` | −2 change có file Excel sinh bằng code (tránh Black Duck) |
 | `ArgoClient.cs`, `ArgoWatch.cs` | Argo CD (chỉ đọc): theo dõi deploy sau pipeline pass + canh pod liên tục |
-| `UiPipes.cs` | Panel **Pipeline**: gom theo "lượt", poll 5 giây, song song, lưu `%APPDATA%\GitLabMR\pipelines\<wsId>.json` |
+| `UiPipes.cs` | Panel **Pipeline**: gom theo "lượt" (`PipeRound.Group`: cùng khoá + cùng workspace trong 30 phút = 1 lượt, vd Proxy nhiều repo), poll 5 giây, song song, lưu `%APPDATA%\GitLabMR\pipelines\<wsId>.json`. Số `#` = IID pipeline (`GlPipeline.Num`). Nút **Old pipeline** (lấy pipeline có sẵn, mặc định 3 ngày) / **New pipeline** (tạo mới). Pipeline kẹt `canceling` mà mọi job đã dừng thì coi là `canceled`. Trong lượt: fail lên đầu; tiêu đề lượt hiện `N failed · N running · N pass`; thanh Re-run thu vào nút `Re-run ▾` ở tiêu đề lượt; dòng `For N ticked repos:` cho biết Old / New pipeline áp dụng cho repo đang tick |
 | `ProxyFlow.cs` | **Cập nhật proxy**: thả 1 file → Gerrit change → +2/Submit → chờ sync → merge GitLab → pipeline (chạy song song nhiều repo) |
 | `ScheduleMerge.cs` | **Hẹn giờ merge** (nút ⏰ cạnh Tạo MR): chụp repo + nguồn → đích + tuỳ chọn, lưu `%APPDATA%\GitLabMR\scheduled.json`, vòng 10 giây chạy đúng giờ (chỉ cửa sổ giữ khoá Auto), không chặn khi source có commit mới (hẹn trước rồi đẩy thêm vẫn merge hết), trễ ≤ 10 phút tự chạy / hơn thì hỏi, nhắc Zalo trước 5 phút |
 | `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |

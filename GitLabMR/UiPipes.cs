@@ -18,6 +18,8 @@ public sealed partial class AppHost
         public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
         public string Title { get; set; } = "";
         public DateTime At { get; set; } = DateTime.Now;
+        /// <summary>Cùng khoá + cùng workspace + trong 30 phút = gộp vào 1 lượt (vd Proxy đẩy nhiều repo cùng 1 file, mỗi repo xong lúc khác nhau).</summary>
+        public string? Group { get; set; }
         public List<PipeItem> Items { get; set; } = new();
     }
 
@@ -126,7 +128,13 @@ public sealed partial class AppHost
         lock (_rounds)
         {
             var list = RoundsOf(ws.Id);
-            list.Insert(0, round);
+            var same = round.Group == null ? null : list.FirstOrDefault(r => r.Group == round.Group && (DateTime.Now - r.At).TotalMinutes <= 30);
+            if (same != null)
+            {
+                foreach (var it in round.Items) { same.Items.RemoveAll(x => x.ProjectId == it.ProjectId); same.Items.Add(it); }
+                same.Items.Sort((a, b) => string.Compare(a.Path, b.Path, StringComparison.OrdinalIgnoreCase));
+            }
+            else list.Insert(0, round);
             if (list.Count > MaxRounds) list.RemoveRange(MaxRounds, list.Count - MaxRounds);
         }
         SavePipes(ws.Id);

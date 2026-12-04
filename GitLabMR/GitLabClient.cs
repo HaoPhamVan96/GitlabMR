@@ -220,10 +220,10 @@ public sealed class GitLabClient : IBranchApi
         SendAsync<GlUser>(HttpMethod.Get, "user", null, ct);
 
     /// <summary>Scope của token (personal/project/group access token). null = không đọc được (token OAuth, GitLab cũ…): coi như đủ quyền.</summary>
-    public async Task<List<string>?> GetTokenScopesAsync(CancellationToken ct)
+    public async Task<(List<string>? Scopes, string? Error)> GetTokenScopesAsync(CancellationToken ct)
     {
-        try { return (await SendAsync<GlTokenInfo>(HttpMethod.Get, "personal_access_tokens/self", null, ct)).Scopes; }
-        catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+        try { return ((await SendAsync<GlTokenInfo>(HttpMethod.Get, "personal_access_tokens/self", null, ct)).Scopes, null); }
+        catch (Exception ex) when (ex is not OperationCanceledException) { return (null, ex.Message); }
     }
 
     public Task<GlProject> GetProjectAsync(string path, CancellationToken ct) =>
