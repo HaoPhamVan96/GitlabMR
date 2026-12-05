@@ -705,6 +705,14 @@
       b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13 13h3v3h-3z"/></svg>Quét QR từ máy tính';
       b.onclick = () => scanQr().catch(e => out({ type: 'error', text: desc(e) }));
       cb.before(b);
+      // Quét QR là có đủ link + token -> ẩn hết phần nhập tay (link, token, SSL, Kết nối), chỉ hiện khi bấm "Nhập tay"
+      const manual = [...document.querySelectorAll('.conn .src-head, #url, .conn .cred, .conn > label.mini, #btnConnect')];
+      const t = document.createElement('button');
+      t.id = 'btnTokTay';
+      const show = on => { manual.forEach(e => { e.hidden = !on; }); t.textContent = on ? 'Ẩn nhập tay' : 'Nhập tay (link + token)'; };
+      t.onclick = () => { const on = $('#url').hidden; show(on); if (on) $('#url')?.focus(); };
+      b.after(t);
+      show(false);
     }
   });
 

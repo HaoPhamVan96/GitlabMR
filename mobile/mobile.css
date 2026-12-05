@@ -144,7 +144,7 @@ select{background-color:var(--panel);color:var(--text)}
 .pr .el,.pgh .tm,.fgrp .cnt{font-variant-numeric:tabular-nums}
 
 /* ---- tab Repo (về danh sách) + quét QR workspace từ bản máy tính */
-#btnScan{grid-column:1/-1;justify-content:center}
+#btnScan{grid-column:1/-1;justify-content:center;height:40px;font-weight:600}
 #btnScan svg{width:16px;height:16px}
 #qrScan{position:fixed;inset:0;z-index:80;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
   padding:env(safe-area-inset-top,0px) 16px calc(16px + env(safe-area-inset-bottom,0px))}
@@ -162,3 +162,7 @@ html,body{position:fixed;inset:0;width:100%;overflow:hidden}
 #mVer{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums}
 #mVer .btn{height:26px;font-size:11.5px;padding:0 10px}
 body:has(#conn:not([hidden])) .list{display:none}   /* đang mở ⚙: không bóp danh sách repo còn 1 dòng */
+/* ---- ⚙ chỉ còn Quét QR; link / token / SSL / Kết nối ẩn sau nút chữ nhỏ "Nhập tay" */
+.conn .cred[hidden],.conn .src-head[hidden],.conn #url[hidden],.conn > label.mini[hidden],#btnConnect[hidden]{display:none!important}
+#btnTokTay{grid-column:1/-1;justify-self:center;background:none;border:0;color:var(--accent);font:inherit;font-size:12px;padding:6px 10px;margin:-4px 0}
+body:has(#conn:not([hidden])) .foot{margin-top:auto}   /* danh sách ẩn khi mở ⚙: thanh dưới vẫn nằm đáy màn hình */
