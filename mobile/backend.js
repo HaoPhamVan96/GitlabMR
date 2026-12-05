@@ -336,7 +336,7 @@
     const cmp = await gl.compare(p.id, o.target, o.source, s), n = cmp.commits.length;
     if (!n) { plog('Không có commit mới, không tạo MR.', 'warn'); return R('NoChanges', 'Không có commit mới'); }
     plog(`${n} commit:`);
-    for (const c of cmp.commits.slice(-5)) plog(`   ${c.short_id}  ${c.title}  (${c.author_name})`);
+    for (const c of cmp.commits.slice(-5)) plog(`   ${c.short_id || String(c.id || "").slice(0, 8)}  ${c.title}  (${c.author_name})`);
     if (n > 5) plog(`   ... và ${n - 5} commit khác`);
     let mr = await gl.openMr(p.id, o.source, o.target, s);
     const reused = !!mr;
@@ -664,6 +664,17 @@
   // ------------------------------------------------------------------ nút riêng của bản điện thoại
   document.addEventListener('DOMContentLoaded', () => {
     const $ = q => document.querySelector(q);
+    // Lớp nổi (danh sách workspace, popup tuỳ chọn MR, tấm job CI): chạm ra ngoài = chỉ đóng, nuốt luôn cú click đó
+    // để không tick nhầm repo / bấm nhầm nút nằm bên dưới (desktop click ngoài thì đóng + click xuyên, điện thoại thì không nên).
+    let swallow = 0;
+    const layers = [];
+    const dismissable = (isOpen, inside, close) => layers.push({ isOpen, inside, close });
+    document.addEventListener('pointerdown', e => {
+      for (const l of layers) if (l.isOpen() && !e.target.closest(l.inside)) { l.close(); swallow = Date.now() + 600; }
+    }, true);
+    document.addEventListener('click', e => {
+      if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); swallow = 0; }
+    }, true);
     // Thanh dưới: thêm tab "Repo" (về danh sách repo). Desktop phải bấm lại tab đang mở mới đóng panel – trên điện thoại không ai biết.
     const PANES = { '#pipesp': '#btnPipes', '#logp': '#btnLog', '#mrp': '#btnMr' };
     const fg = $('.foot .fgrp');
@@ -677,7 +688,12 @@
         for (const [p, b] of Object.entries(PANES)) { const open = !$(p).hidden; any ||= open; $(b)?.classList.toggle('on', open); }
         home.classList.toggle('on', !any);
       };
-      home.onclick = () => { for (const p of Object.keys(PANES)) $(p).hidden = true; sync(); scrollTo(0, 0); };
+      // Repo = về danh sách: đóng cả panel dưới lẫn ⚙ (khi đã kết nối – chưa kết nối thì ⚙ là màn duy nhất có ích).
+      home.onclick = () => {
+        for (const p of Object.keys(PANES)) $(p).hidden = true;
+        if (typeof S !== 'undefined' && S.connected) $('#conn').hidden = true;
+        sync(); scrollTo(0, 0);
+      };
       for (const p of Object.keys(PANES)) new MutationObserver(sync).observe($(p), { attributes: true, attributeFilter: ['hidden'] });
       sync();
     }
@@ -700,37 +716,61 @@
       pick.onclick = () => setOpen(!top.classList.contains('ws-open'));
       // Chạm workspace đang mở trong danh sách: chỉ đóng danh sách (desktop thì mở ⚙)
       tabs.addEventListener('click', e => { const b = e.target.closest('.wstab'); if (!b) return; if (b.classList.contains('on')) e.stopImmediatePropagation(); setOpen(false); }, true);
-      document.addEventListener('pointerdown', e => { if (top.classList.contains('ws-open') && !e.target.closest('#wsTabs,#wsPick')) setOpen(false); }, true);
+      dismissable(() => top.classList.contains('ws-open'), '#wsTabs,#wsPick', () => setOpen(false));
     }
     // Toast: chạm để tắt sớm; báo cho trình đọc màn hình. Link trống: nói rõ link sẽ hiện ở đây.
     const tt = $('#toast');
     if (tt) { tt.setAttribute('role', 'status'); tt.setAttribute('aria-live', 'polite'); tt.addEventListener('click', () => { tt.hidden = true; }); }
+    // Danh sách trống lúc chưa kết nối: desktop bảo "bấm Kết nối", nhưng trên điện thoại nút đó nằm sau "Nhập tay" → chỉ đúng chỗ.
+    const rowsEl = $('#rows');
+    if (rowsEl) {
+      const fixEmpty = () => {
+        const e = rowsEl.querySelector('.empty');
+        if (e && /^Nhập URL group/.test(e.textContent.trim())) e.innerHTML = 'Chưa kết nối GitLab.<br>Bấm <b>⚙</b> → <b>Quét QR từ máy tính</b>';
+      };
+      new MutationObserver(fixEmpty).observe(rowsEl, { childList: true });
+      fixEmpty();
+    }
     $('#mrText')?.setAttribute('placeholder', 'Chưa có link. Tạo MR / tạo branch xong, link kết quả hiện ở đây để copy.');
-    // Badge ở thanh dưới ("2 running", "2 fail", số log): trên điện thoại chỉ hiện số cho vừa 4 tab (màu vẫn phân biệt fail / running)
+    // Thanh dưới kiểu app: icon trên, chữ dưới, badge số nằm ở góc icon. Badge gốc của ui.html ("2 running", "2 fail", số log,
+    // số link) bị ẩn; mỗi cái có 1 bản sao chỉ chứa số, cập nhật theo bản gốc. Pipeline chỉ hiện 1 badge: fail (đỏ) nếu có, không thì running.
+    const marks = [];
     for (const el of document.querySelectorAll('.foot .fgrp .cnt, .foot .fgrp .badge')) {
-      const n = () => { const v = (el.textContent.match(/\d+/) || [''])[0]; if (el.dataset.n !== v) el.dataset.n = v; };
-      new MutationObserver(n).observe(el, { childList: true, characterData: true, subtree: true }); n();
+      const m = document.createElement('i');
+      m.className = 'mb'; m.setAttribute('aria-hidden', 'true');
+      el.parentElement.appendChild(m);
+      marks.push({ el, m });
+      const sync = () => {
+        const v = (el.textContent.match(/\d+/) || [''])[0];
+        m.textContent = +v > 99 ? '99+' : v;
+        m.hidden = el.hidden || !v || v === '0';
+        m.classList.toggle('bad', el.classList.contains('bad') || el.classList.contains('badge'));
+        const f = marks.find(x => x.el.id === 'pipeFail'), r = marks.find(x => x.el.id === 'pipeBadge');
+        if (f && r && !f.m.hidden) r.m.hidden = true;
+      };
+      new MutationObserver(sync).observe(el, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['hidden', 'class'] });
+      sync();
     }
     // Popup job của pipeline. Desktop: rê chuột vào = popup, click = mở pipeline trên GitLab, rê ra = tắt.
     // Điện thoại không có rê chuột: chạm ô CI vừa bật popup vừa nhảy sang GitLab, rồi popup kẹt lại. Trên điện thoại:
     // chạm ô CI = bật / tắt popup (không mở GitLab – đã có "Mở pipeline ↗" trong popup và nút ↗), chạm ra ngoài = tắt.
     const pop = $('#ciPop');
     if (pop) {
-      let swallow = 0;   // chạm nền để đóng: nuốt luôn cú click đó, không bấm nhầm nút nằm dưới nền
       const close = () => { pop.hidden = true; if (typeof hidePipePop === 'function') hidePipePop(true); };
       document.addEventListener('mouseover', e => { if (e.target.closest?.('[data-pipe]')) e.stopPropagation(); }, true);
       document.addEventListener('mouseout', e => { if (e.target.closest?.('[data-pipe]')) e.stopPropagation(); }, true);
       pop.addEventListener('mouseleave', e => e.stopImmediatePropagation(), true);
       document.addEventListener('click', e => {
-        if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); swallow = 0; return; }
         const c = e.target.closest('[data-pipe]');
         if (!c || c.closest('#ciPop') || typeof showPipePop !== 'function') return;
         e.preventDefault(); e.stopPropagation();
         const id = c.closest('#rows') ? +c.dataset.pipe : c.dataset.pipe;
         if (!pop.hidden && String(pipePopId) === String(id)) close(); else showPipePop(c, id);
       }, true);
-      document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#ciPop,[data-pipe]')) { close(); swallow = Date.now() + 600; } }, true);
+      dismissable(() => !pop.hidden, '#ciPop,[data-pipe]', close);
     }
+    const opts = $('#pop');
+    if (opts) dismissable(() => !opts.hidden, '#pop,#btnOpts', () => { opts.hidden = true; $('#btnOpts')?.classList.remove('on'); });
     // Dòng version cuối ⚙ (desktop hiện ở góc trái, mobile ẩn chỗ đó) + nút lấy bản mới ngay
     const conn = $('#conn');
     if (conn) {

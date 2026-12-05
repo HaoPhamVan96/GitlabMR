@@ -60,11 +60,13 @@ body{font-size:13px;padding:env(safe-area-inset-top) env(safe-area-inset-right) 
 .row .mr{width:30px;height:30px}
 .row .mr svg{width:15px;height:15px}
 .fav{width:26px;height:26px;color:var(--faint)}
+.fav.on,.row:hover .fav.on{color:#e0a106}
 .fav svg{width:17px;height:17px}
 .name{font-size:13.5px;white-space:normal;overflow:visible;word-break:break-word;line-height:1.3}
 .name .ns{display:block;font-size:11px}
 .row:hover{background:transparent} .row:has(> .chk:checked){background:var(--selrow)}
-.empty{font-size:13px}
+.empty{font-size:13px;display:block!important;height:auto!important;padding:56px 28px!important;line-height:1.6}
+.empty b{white-space:nowrap}
 
 /* ---- dock Pipeline / Nhật ký / Link: tấm phía dưới */
 #dock{margin:6px 10px 0;flex:1 1 auto;height:auto!important;max-height:none;min-height:0}
@@ -85,6 +87,7 @@ body:has(#dock:not([hidden])) .list{display:none}   /* mở panel thì panel tha
 .pgh .tt{flex:1 1 calc(100% - 30px);white-space:normal}
 .pgh .tm{margin-left:22px}
 .pgh .icon{width:28px!important;height:28px!important}
+.pgh .btn.sm{height:30px!important;padding:0 12px}
 .pr{grid-template-columns:auto 1fr auto;grid-template-areas:"nm nm nm" "ci el pa";gap:4px 8px;padding:7px 10px;font-size:13px}
 .pr .nm{grid-area:nm;white-space:normal}
 .pr .nm .ns{display:block;font-size:11px}
@@ -132,7 +135,7 @@ button:active:not(:disabled),.btn:active:not(:disabled),.icon:active,.wstab:acti
 @media (hover:none){
   .row:hover,.wstab:hover:not(:disabled),.fgrp button:hover,.dtabs button:hover,.icon:hover,.fav:hover,.mr:hover,.seg button:hover,.rrchip:hover{background:transparent}
   .btn:hover{filter:none}
-  .row:hover .name{color:inherit} .row:hover .fav{color:var(--faint)}
+  .row:hover .name{color:inherit} .row:hover .fav:not(.on){color:var(--faint)}
   .row:has(> .chk:checked):hover{background:var(--selrow)}
   .seg button.on:hover{background:var(--panel)} .fgrp button.on:hover,.dtabs button.on:hover{background:var(--accent-soft)}
 }
@@ -195,10 +198,15 @@ body:has(#dock:not([hidden])) .bar,
 body:has(#dock:not([hidden])) #btnCheck,body:has(#dock:not([hidden])) #btnRun,body:has(#dock:not([hidden])) #btnStop,
 body:has(#dock:not([hidden])) .foot .sum{display:none!important}
 body:has(#dock:not([hidden])) #dock{margin-top:8px}
-/* ---- thanh dưới: 4 tab chia đều, badge chỉ hiện số */
-.foot .fgrp button{flex:1 1 0;min-width:0}
-.foot .fgrp .cnt,.foot .fgrp .badge{font-size:0!important;padding:0 5px!important;min-width:16px!important;height:16px!important;line-height:16px!important;text-align:center}
-.foot .fgrp .cnt::after,.foot .fgrp .badge::after{content:attr(data-n);font-size:10.5px;font-weight:700}
+/* ---- thanh dưới kiểu app: 4 tab chia đều, icon trên chữ dưới, badge số ở góc icon (bản sao .mb do backend.js tạo) */
+.foot .fgrp .cnt,.foot .fgrp .badge{display:none!important}
+.foot .fgrp button{flex:1 1 0;min-width:0;position:relative;flex-direction:column;gap:2px;height:46px!important;padding:0!important;font-size:11px!important;font-weight:600;line-height:1.1}
+.foot .fgrp button svg{width:19px!important;height:19px!important}
+.foot .fgrp .mb{position:absolute;top:3px;left:calc(50% + 5px);min-width:17px;height:17px;padding:0 5px;box-sizing:border-box;border-radius:9px;
+  background:var(--accent);color:#fff;font:700 10.5px/17px system-ui,-apple-system,sans-serif;font-style:normal;text-align:center;font-variant-numeric:tabular-nums;
+  box-shadow:0 0 0 2px var(--panel);pointer-events:none}
+.foot .fgrp .mb.bad{background:var(--err)}
+.foot .fgrp .mb[hidden]{display:none}
 /* ---- popup job = tấm từ đáy lên (gần ngón cái), các bước xếp dọc thay vì cuộn ngang */
 #ciPop{left:8px!important;right:8px!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-width:none!important;
   border-radius:16px;padding:18px 12px 12px!important;animation:sheetIn 200ms cubic-bezier(.32,.72,0,1)}
@@ -220,3 +228,7 @@ body:has(#dock:not([hidden])) #dock{margin-top:8px}
 /* ---- trạng thái trống của Nhật ký / Link */
 #log:empty::before{content:"Chưa có nhật ký. Kết nối, Kiểm tra, Tạo MR… sẽ ghi ở đây.";color:var(--faint);font-family:inherit;white-space:normal}
 #mrText:placeholder-shown{font-family:inherit}
+/* Link kết quả: xuống dòng, không vuốt ngang mới thấy hết link */
+#mrText{white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden!important}
+#mrp:has(#mrText:placeholder-shown) .hd .btn{opacity:.4;pointer-events:none}
+#btnConnect{justify-content:center}
