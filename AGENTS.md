@@ -51,6 +51,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 - `backend.js` phải trả đúng các message mà `ui.html` chờ (`init`, `wsList`, `wsInfo`, `connected`, `row`, `done`, `pipeRounds`…). Thêm message mới cho GitLab ở desktop thì thêm `case` tương ứng ở đây, không thì mobile báo "Chỉ có trên bản máy tính".
 - Chạy thử: `node scripts/build-mobile.js` rồi mở `publish/mobile` qua `.claude/launch.json` (cấu hình `mobile`, cổng 8787), khung mobile 375×812.
 - Riêng mobile (chèn bằng JS trong `backend.js`, không có trong `ui.html`): tab **Repo** ở thanh dưới (đóng mọi panel), nút **Quét QR từ máy tính** trong ⚙ (camera + `mobile/vendor/jsQR.js`, tải khi bấm); mã `GLMR1:` không phải link nên token không vào lịch sử trình duyệt.
+- iPhone hay "dính" trang lệch sau khi bật/tắt bàn phím: `mobile.css` khoá `html,body{position:fixed}`, `backend.js` tự `scrollTo(0,0)` khi trang lệch mà không đang gõ. Version mobile hiện cuối ⚙ (`#mVer`, kèm nút Tải bản mới).
 - Đưa lên: push `main` có đổi `mobile/**` / `ui.html` → `.github/workflows/pages.yml` deploy GitHub Pages (bật 1 lần: Settings → Pages → Source: GitHub Actions).
 
 ## Việc hay gặp

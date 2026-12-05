@@ -685,6 +685,18 @@
       for (const p of Object.keys(PANES)) new MutationObserver(sync).observe($(p), { attributes: true, attributeFilter: ['hidden'] });
       sync();
     }
+    // Dòng version cuối ⚙ (desktop hiện ở góc trái, mobile ẩn chỗ đó) + nút lấy bản mới ngay
+    const conn = $('#conn');
+    if (conn) {
+      const v = document.createElement('div');
+      v.id = 'mVer';
+      v.innerHTML = `<span>GitLab MR v${window.GLMR_VERSION || '?'} · điện thoại</span><button class="btn sm">Tải bản mới</button>`;
+      v.querySelector('button').onclick = () => {
+        const go = () => location.reload();
+        navigator.serviceWorker?.getRegistration().then(r => r?.update()).then(go, go) ?? go();
+      };
+      conn.appendChild(v);
+    }
     // Cài đặt workspace: nút quét QR từ bản máy tính (khỏi nhập link + token)
     const cb = $('#btnConnect');
     if (cb) {
@@ -707,6 +719,13 @@
     set('#url', { inputmode: 'url' });
     set('#token', { enterkeyhint: 'go', autocomplete: 'off' });
   });
+  // iPhone: bàn phím bật lên đẩy cả trang lên, tắt đi không tự kéo về -> trang "dính" lệch, mất thanh trên. Trang không bao giờ cần cuộn
+  // (danh sách / panel tự cuộn bên trong), nên hễ lệch mà không đang gõ thì đưa về đầu.
+  const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
+  const unshift = () => { if ((scrollY || document.documentElement.scrollTop || document.body.scrollTop) && !typing()) { scrollTo(0, 0); document.body.scrollTop = 0; } };
+  document.addEventListener('focusout', () => setTimeout(unshift, 80));
+  addEventListener('scroll', () => requestAnimationFrame(unshift), { passive: true });
+  window.visualViewport?.addEventListener('resize', () => setTimeout(unshift, 80));
   // Không tự bật bàn phím khi app tự focus (mở app, đổi workspace): chỉ focus ô nhập khi người dùng vừa chạm.
   const focus0 = HTMLElement.prototype.focus;
   HTMLElement.prototype.focus = function (...a) {
