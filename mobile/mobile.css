@@ -1,0 +1,144 @@
+/* ===== Bản điện thoại: chỉ ghi đè ui.html (bản sao), không đụng desktop ===== */
+/* Tính năng chỉ có ở desktop: Gerrit, Auto, Proxy, hẹn giờ, khoá app, cập nhật, báo pipeline */
+#lockBtn,#autoBtn,#upd,#kindSeg,#btnProxy,#btnSched,#schedBar,#schedPop,#pipeNotify,#pipeWin,#gUser,#dGrab,#dMax,.brand,#chipUser,#count,#pickReady{display:none!important}
+
+body{font-size:13px;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  user-select:auto;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+.card{border-radius:14px}
+.in{height:34px;border-radius:9px;font-size:13.5px}
+.icon{width:32px!important;height:32px!important;border-radius:9px}
+.icon svg{width:16px;height:16px}
+.btn{height:34px;border-radius:9px;font-size:13.5px}
+.btn.sm{height:30px;font-size:12.5px}
+.chk{width:18px;height:18px}
+.seg{border-radius:10px;padding:3px}
+.seg button{height:28px;border-radius:7px;font-size:13px;padding:0 10px}
+
+/* ---- header: tab workspace cuộn ngang + nút cài đặt gọn */
+.top{padding:6px 10px 0;gap:6px}
+.wstab{height:30px;border-radius:9px;padding:0 10px}
+.wstab .t{font-size:12.5px;max-width:150px}
+.conn-chip{height:30px;border-radius:15px;max-width:46%;font-size:12px;padding:0 10px}
+.conn-chip .gear{width:16px;height:16px}
+
+/* ---- cài đặt workspace */
+.conn{margin:8px 10px 0;padding:10px;gap:8px;max-height:none}
+.conn .ws-head .in{max-width:none}
+.conn textarea.src{height:70px;font-size:12px;white-space:pre-wrap;word-break:break-all}
+.conn .src-head .hint{display:none}
+#btnConnect{grid-column:1/-1}
+
+/* ---- thanh branch: [MR | Branch] / [Từ ⇆ Vào] / [⟳ ……… Merge ⚙] */
+.bar{margin:8px 10px 0;padding:8px;flex-wrap:wrap;gap:6px 8px}
+#modeSeg{flex:1 1 100%}
+#modeSeg button{flex:1;justify-content:center}
+.bar .br{flex:1 1 calc(50% - 34px);min-width:0;max-width:none}   /* 2 ô + nút ⇆ đủ 1 hàng, công cụ xuống hàng dưới */
+.bar .br .in{width:100%;min-width:0}
+#swap,#arrow{flex:none}
+#sepMr{display:none}
+#btnBranches{order:10;margin-right:auto}
+#mergeSw{order:11;font-size:13px!important;gap:6px!important}
+#btnOpts{order:12}
+.switch .tr{width:34px;height:20px;border-radius:10px}
+.switch .tr::after{width:16px;height:16px}
+.switch input:checked+.tr::after{transform:translateX(14px)}
+#pop{left:8px;right:8px;width:auto!important;top:calc(100% + 6px);padding:14px}
+#pop .opt{padding:6px 0;font-size:13px}
+#ac{left:8px!important;right:8px!important;width:auto!important;max-height:45vh}
+#ac *{font-size:13px}
+
+/* ---- danh sách repo */
+.list{margin:8px 10px 0}
+.lh{flex-wrap:wrap;gap:6px;padding:6px 10px}
+#tabs{margin-right:auto}
+.search{order:9;flex:1 1 100%;max-width:none}
+.search svg{top:10px;left:10px}
+.search .in{height:32px;padding-left:30px}
+.row{height:auto;min-height:40px;padding:5px 10px;gap:8px;flex-wrap:wrap;row-gap:0}
+.row::after{content:"";order:8;flex-basis:100%;height:0}   /* trạng thái xuống dòng dưới tên repo */
+.row .st{order:9;margin:2px 0 0 56px;max-width:calc(100% - 56px);height:20px;font-size:11.5px}
+.row .mr{width:30px;height:30px}
+.row .mr svg{width:15px;height:15px}
+.fav{width:26px;height:26px;color:var(--faint)}
+.fav svg{width:17px;height:17px}
+.name{font-size:13.5px;white-space:normal;overflow:visible;word-break:break-word;line-height:1.3}
+.name .ns{display:block;font-size:11px}
+.row:hover{background:transparent} .row:has(> .chk:checked){background:var(--selrow)}
+.empty{font-size:13px}
+
+/* ---- dock Pipeline / Nhật ký / Link: tấm phía dưới */
+#dock{margin:6px 10px 0;flex:1 1 auto;height:auto!important;max-height:none;min-height:0}
+body:has(#dock:not([hidden])) .list{display:none}   /* mở panel thì panel thay chỗ danh sách repo, nút dưới không bị đẩy mất */
+.dbar{height:32px}
+.dtabs button{height:28px;font-size:13px;padding:0 12px;border-radius:7px}
+.logp .hd{padding:8px 8px 8px 12px;gap:6px;font-size:13.5px}
+#pipesp .hd>span[style*="flex:1"]{flex-basis:100%!important;height:0}
+#pipeFor{flex-basis:100%;margin:0!important}
+#pipeRef{flex:1 1 150px;width:auto!important;height:32px!important}
+#pipeDays{font-size:13px;height:32px!important;width:100px!important;margin-left:0!important}
+#pipesp .hd .btn.sm{margin-left:0!important}
+#pipeImport,#pipeRun{flex:1}
+.logp pre{font-size:11.5px}
+/* lượt pipeline: tiêu đề 1 hàng, số liệu + nút hàng dưới; mỗi repo: tên 1 hàng, CI + giờ + nút hàng dưới */
+.pg{border-radius:12px}
+.pgh{flex-wrap:wrap;gap:4px 8px;padding:7px 10px;font-size:12.5px}
+.pgh .tt{flex:1 1 calc(100% - 30px);white-space:normal}
+.pgh .tm{margin-left:22px}
+.pgh .icon{width:28px!important;height:28px!important}
+.pr{grid-template-columns:auto 1fr auto;grid-template-areas:"nm nm nm" "ci el pa";gap:4px 8px;padding:7px 10px;font-size:13px}
+.pr .nm{grid-area:nm;white-space:normal}
+.pr .nm .ns{display:block;font-size:11px}
+.pr .tx{display:block;margin:1px 0 0;font-size:11.5px}
+.pr>.st,.pr>.mr.pipe{grid-area:ci;height:24px;padding:0 8px;font-size:11.5px}
+.pr .el{grid-area:el;text-align:left;font-size:11.5px}
+.pr .pa{grid-area:pa;gap:4px}
+.pr .pa .icon{width:30px!important;height:30px!important}
+.rrbar{padding:6px 10px;gap:6px}
+.rrchip{padding:4px 10px;font-size:12px}
+#ciPop{left:8px!important;right:8px!important;max-width:none}
+#ciPop .pp-job{padding:8px}
+
+/* ---- footer: thanh tab + 2 nút hành động */
+.foot{flex-wrap:wrap;gap:6px;padding:6px 10px calc(6px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line);margin-top:10px}
+.foot .fgrp{flex:1 1 100%;display:flex;border:0;background:none;box-shadow:none;gap:4px}
+.foot .fgrp button{flex:1;justify-content:center;height:32px;border:0!important;border-radius:9px;font-size:12.5px}
+.foot .fgrp svg{width:14px;height:14px}
+.foot .fgrp button{white-space:nowrap;gap:5px;padding:0 4px}
+.foot .fgrp .cnt,.foot .fgrp .badge{height:18px;min-width:18px;padding:0 6px;margin-left:2px;border-radius:9px;font-size:11px;font-weight:700;line-height:18px;display:inline-block}
+.foot .sum{flex:1 1 100%;order:-1;flex-wrap:wrap}
+.foot .sum:empty{display:none}
+#btnCheck,#btnRun,#btnStop{flex:1;justify-content:center;height:40px;font-size:14.5px;font-weight:600;border-radius:12px}
+
+.modal .card{width:94vw;border-radius:16px}
+.modal .act .btn{flex:1;justify-content:center}
+#mList{max-height:40vh;overflow:auto}
+
+/* ===== Review theo Vercel Web Interface Guidelines + Emil Kowalski (mobile-native) ===== */
+html{color-scheme:light dark;-webkit-tap-highlight-color:transparent}
+html,body{height:100dvh}                                        /* không dùng 100vh: thanh địa chỉ che thanh dưới */
+.foot{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))!important}
+.rows,.logp pre,#pipeBody,.conn,#ac,#mList{overscroll-behavior:contain}
+button,.btn,.icon,.seg button,.wstab,.row,.fav,.mr,label,select{touch-action:manipulation}
+button,.btn,.icon,.seg button,.wstab,.fav,.mr{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* vùng chạm >= 44px cho thứ bấm thường xuyên (thấy nhỏ nhưng chạm vẫn trúng) */
+.row{min-height:44px}
+.icon,.fav,.row .mr,.pr .pa .icon{position:relative}
+.icon::after,.fav::after,.row .mr::after,.pr .pa .icon::after{content:"";position:absolute;inset:-6px}
+#btnCheck,#btnRun,#btnStop{height:44px}
+/* phản hồi khi chạm: :active thay cho hover (hover dính lại sau khi chạm) */
+button,.btn,.icon,.wstab,.seg button,.fav,.mr{transition:transform 120ms cubic-bezier(.23,1,.32,1),background-color 120ms ease-out}
+button:active:not(:disabled),.btn:active:not(:disabled),.icon:active,.wstab:active,.seg button:active,.fav:active,.mr:active{transform:scale(.97)}
+.row:active{background:var(--hover)}
+@media (hover:none){
+  .row:hover,.wstab:hover:not(:disabled),.fgrp button:hover,.dtabs button:hover,.icon:hover,.fav:hover,.mr:hover,.seg button:hover,.rrchip:hover{background:transparent}
+  .btn:hover{filter:none}
+  .row:hover .name{color:inherit} .row:hover .fav{color:var(--faint)}
+  .row:has(> .chk:checked):hover{background:var(--selrow)}
+  .seg button.on:hover{background:var(--panel)} .fgrp button.on:hover,.dtabs button.on:hover{background:var(--accent-soft)}
+}
+@media (prefers-reduced-motion:reduce){
+  *{transition-property:opacity,color,background-color!important;animation-duration:.01ms!important}
+  button:active,.btn:active,.icon:active{transform:none!important}
+}
+select{background-color:var(--panel);color:var(--text)}
+.pr .el,.pgh .tm,.fgrp .cnt{font-variant-numeric:tabular-nums}

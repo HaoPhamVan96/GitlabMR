@@ -65,6 +65,14 @@ Vào tab **Actions** (artifact của mỗi lần build) hoặc **Releases** (khi
 | `GitLabMR-osx-arm64.zip` | Mac Apple Silicon (M1/M2/M3…) |
 | `GitLabMR-osx-x64.zip` | Mac Intel |
 
+### Điện thoại (iPhone / Android) – miễn phí, không cần cài từ store
+
+Bản web (PWA) ở **https://haophamvan96.github.io/GitlabMR/**: bật VPN công ty, mở link bằng Safari (iPhone) hoặc Chrome (Android)
+→ **Chia sẻ → Thêm vào MH chính** (Android: menu ⋮ → *Thêm vào màn hình chính*) là có icon như app.
+Giao diện giống bản desktop, gọi thẳng GitLab API từ điện thoại; token chỉ lưu trên máy đó.
+Có: workspace GitLab, tạo / merge MR hàng loạt, Kiểm tra (conflict), tạo branch, panel Pipeline (Old / New pipeline, retry, re-run step, cancel).
+Không có (chỉ ở desktop): Gerrit (server không cho trình duyệt gọi thẳng), Auto, Zalo, Argo, Proxy, Hẹn giờ, khoá app. Pipeline chỉ cập nhật khi app đang mở.
+
 **macOS:** app chưa được Apple notarize, lần đầu mở bấm chuột phải → **Open**, hoặc chạy:
 
 ```bash

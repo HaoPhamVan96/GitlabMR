@@ -45,6 +45,12 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
   - Máy macOS của GitHub hay thiếu, phải chờ lâu. `vpk` bản mac không cho dùng `--bundleId` cùng `--plist`.
   - Máy người dùng không tự cập nhật ngay khi Release vừa lên (cache GitHub): đợi 1–2 phút.
 
+## Bản điện thoại (PWA, thư mục `mobile/`)
+- Không sửa `ui.html` / C# cho mobile. `scripts/build-mobile.js` lấy **bản sao** `ui.html`, đổi `window.external` → `window.GLMR`, chèn `mobile/mobile.css` (ẩn tính năng desktop, bố cục điện thoại) + `mobile/backend.js` (thay C# cho tab GitLab, gọi thẳng GitLab API vì GitLab cho CORS ở `/api/v4`; Gerrit thì không nên bỏ) → `publish/mobile/`.
+- `backend.js` phải trả đúng các message mà `ui.html` chờ (`init`, `wsList`, `wsInfo`, `connected`, `row`, `done`, `pipeRounds`…). Thêm message mới cho GitLab ở desktop thì thêm `case` tương ứng ở đây, không thì mobile báo "Chỉ có trên bản máy tính".
+- Chạy thử: `node scripts/build-mobile.js` rồi mở `publish/mobile` qua `.claude/launch.json` (cấu hình `mobile`, cổng 8787), khung mobile 375×812.
+- Đưa lên: push `main` có đổi `mobile/**` / `ui.html` → `.github/workflows/pages.yml` deploy GitHub Pages (bật 1 lần: Settings → Pages → Source: GitHub Actions).
+
 ## Việc hay gặp
 - Thêm tuỳ chọn cho Auto: `AutoFlow` (AppConfig.cs) → `AutoView` + `SaveAuto` (AutoRunner.cs) → checkbox + `renderAuto` + `autoPayload` (ui.html).
 - Thêm 1 loại thông báo fail: gọi `AlertAsync(ws, title, text, url, tagAll: true)` nếu cần `@All` (tuỳ chọn `TagAllOnFail`).

@@ -1,0 +1,33 @@
+# Bản điện thoại (PWA): dựng từ bản sao ui.html + mobile/ rồi đưa lên GitHub Pages.
+# Bật 1 lần: repo Settings → Pages → Source: GitHub Actions.
+name: mobile-pages
+on:
+  push:
+    branches: [main]
+    paths: ['mobile/**', 'GitLabMR/ui.html', 'GitLabMR/GitLabMR.csproj', 'scripts/build-mobile.js', '.github/workflows/pages.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node scripts/check-ui.js && node scripts/build-mobile.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: publish/mobile
+      - id: deploy
+        uses: actions/deploy-pages@v4
