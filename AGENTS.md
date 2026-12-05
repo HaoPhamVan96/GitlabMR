@@ -22,6 +22,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 | `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |
 | `Updater.cs` | Tự cập nhật bằng Velopack (Windows + macOS đều qua feed GitHub Releases) |
 | `AppLock.cs`, `DeviceAuth.cs` | Khoá app bằng xác thực máy (Windows Hello / mật khẩu máy; macOS Touch ID qua osascript): `GateAsync` chặn thao tác nhạy cảm trong `OnMessage` (mức 1 luôn hỏi, mức 2 nhớ vài phút), khoá khi mở app / khay / Win+L / idle. Auto vẫn chạy nền khi khoá. Lối thoát: env `GITLABMR_NOLOCK=1` |
+| `WsQr.cs` | Nút **QR điện thoại** (⚙ workspace GitLab): `wsQr` → mã QR (QRCoder) chứa `GLMR1:` + base64url(deflate-raw JSON: link, token, ★, tick, branch) – cố ý không phải link, chỉ app quét được. Qua khoá app mức 1 (`secrets`); UI tự đóng sau 60 giây |
 | `Platform.cs` | `Platform.AppData` (đọc env `APPDATA` khi có `GITLABMR_INSTANCE`, để test cô lập), mã hoá token |
 
 ## Quy ước quan trọng
@@ -49,6 +50,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 - Không sửa `ui.html` / C# cho mobile. `scripts/build-mobile.js` lấy **bản sao** `ui.html`, đổi `window.external` → `window.GLMR`, chèn `mobile/mobile.css` (ẩn tính năng desktop, bố cục điện thoại) + `mobile/backend.js` (thay C# cho tab GitLab, gọi thẳng GitLab API vì GitLab cho CORS ở `/api/v4`; Gerrit thì không nên bỏ) → `publish/mobile/`.
 - `backend.js` phải trả đúng các message mà `ui.html` chờ (`init`, `wsList`, `wsInfo`, `connected`, `row`, `done`, `pipeRounds`…). Thêm message mới cho GitLab ở desktop thì thêm `case` tương ứng ở đây, không thì mobile báo "Chỉ có trên bản máy tính".
 - Chạy thử: `node scripts/build-mobile.js` rồi mở `publish/mobile` qua `.claude/launch.json` (cấu hình `mobile`, cổng 8787), khung mobile 375×812.
+- Riêng mobile (chèn bằng JS trong `backend.js`, không có trong `ui.html`): tab **Repo** ở thanh dưới (đóng mọi panel), nút **Quét QR từ máy tính** trong ⚙ (camera + `mobile/vendor/jsQR.js`, tải khi bấm); mã `GLMR1:` không phải link nên token không vào lịch sử trình duyệt.
 - Đưa lên: push `main` có đổi `mobile/**` / `ui.html` → `.github/workflows/pages.yml` deploy GitHub Pages (bật 1 lần: Settings → Pages → Source: GitHub Actions).
 
 ## Việc hay gặp

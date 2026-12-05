@@ -1,6 +1,6 @@
 /* ===== Bản điện thoại: chỉ ghi đè ui.html (bản sao), không đụng desktop ===== */
 /* Tính năng chỉ có ở desktop: Gerrit, Auto, Proxy, hẹn giờ, khoá app, cập nhật, báo pipeline */
-#lockBtn,#autoBtn,#upd,#kindSeg,#btnProxy,#btnSched,#schedBar,#schedPop,#pipeNotify,#pipeWin,#gUser,#dGrab,#dMax,.brand,#chipUser,#count,#pickReady{display:none!important}
+#lockBtn,#autoBtn,#wsQr,#qrModal,#upd,#kindSeg,#btnProxy,#btnSched,#schedBar,#schedPop,#pipeNotify,#pipeWin,#gUser,#dGrab,#dMax,.brand,#chipUser,#count,#pickReady{display:none!important}
 
 body{font-size:13px;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left);
   user-select:auto;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
@@ -142,3 +142,15 @@ button:active:not(:disabled),.btn:active:not(:disabled),.icon:active,.wstab:acti
 }
 select{background-color:var(--panel);color:var(--text)}
 .pr .el,.pgh .tm,.fgrp .cnt{font-variant-numeric:tabular-nums}
+
+/* ---- tab Repo (về danh sách) + quét QR workspace từ bản máy tính */
+#btnScan{grid-column:1/-1;justify-content:center}
+#btnScan svg{width:16px;height:16px}
+#qrScan{position:fixed;inset:0;z-index:80;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+  padding:env(safe-area-inset-top,0px) 16px calc(16px + env(safe-area-inset-bottom,0px))}
+#qrScan video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#qrScan .qf{position:relative;width:min(70vw,280px);aspect-ratio:1;border:3px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 100vmax rgba(0,0,0,.45)}
+#qrScan .qt{position:relative;color:#fff;text-align:center;font-size:13.5px;line-height:1.45}
+#qrScan .qt small{opacity:.75;font-size:12px}
+#qrScan .qa{position:relative;display:flex;gap:10px;width:min(80vw,320px)}
+#qrScan .qa .btn{flex:1;justify-content:center;height:44px}

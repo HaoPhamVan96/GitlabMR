@@ -119,7 +119,8 @@
   }
   function errText(code, body) {
     let detail = '';
-    try { const j = JSON.parse(body); detail = flat(j.message ?? j.error ?? j); } catch { detail = (body || '').slice(0, 200); }
+    try { const j = JSON.parse(body); detail = flat(j.message ?? j.error ?? j) + (j.error_description ? ` – ${j.error_description}` : ''); } catch { detail = (body || '').slice(0, 200); }
+    if (code === 401 && /invalid_token/.test(detail)) return `Token hết hạn / đã bị thu hồi / dán nhầm token cũ – tạo token mới trong GitLab (Preferences → Access tokens, scope api). GitLab: ${detail}`;
     const hint = { 401: 'Token không hợp lệ hoặc đã hết hạn.', 403: "Token không đủ quyền (cần scope 'api', role Developer trở lên).",
       404: 'Không tìm thấy. Sai URL project/branch, hoặc token không có quyền xem project.', 409: 'Xung đột.' }[code] || `HTTP ${code}.`;
     return detail ? `${hint} GitLab: ${detail}` : hint;
@@ -208,7 +209,8 @@
     const refs = lines.map(l => { try { return parseRef(l); } catch (e) { throw new GlErr(`${l}: ${e.message}`); } });
     const other = refs.find(r => r.host !== refs[0].host);
     if (other) throw new GlErr(`Trong 1 workspace mọi URL phải cùng GitLab (${refs[0].host}). Khác host → tạo workspace mới (+).`);
-    const token = (m.token || '').trim() || w.token;
+    // Dán trên điện thoại hay dính khoảng trắng / xuống dòng / ký tự ẩn (zero-width): token GitLab không bao giờ có các ký tự này
+    const token = (m.token || '').replace(/[\s​-‍⁠﻿]/g, '') || w.token;
     if (!token) throw new GlErr('Chưa nhập access token cho workspace này.');
     const gl = client({ sources: lines }, token);
     log(`[${m.name || w.name}] Kết nối GitLab ${refs[0].base} …`);
@@ -568,6 +570,131 @@
     }
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) wake(); });
+
+  // ------------------------------------------------------------------ nhận workspace từ mã QR của bản máy tính
+  // Desktop (⚙ → QR điện thoại): "GLMR1:" + base64url(deflate-raw(JSON)). Không phải link: chỉ quét trong app, token không vào lịch sử trình duyệt.
+  const QR_PREFIX = 'GLMR1:';
+  async function decodeWs(text) {
+    const i = (text || '').startsWith(QR_PREFIX) ? 0 : -1;
+    if (i < 0) throw new GlErr('Không phải mã QR workspace của GitLab MR (desktop: ⚙ → QR điện thoại).');
+    if (!('DecompressionStream' in window)) throw new GlErr('Trình duyệt cũ, không đọc được mã (cần iOS 16.4+ / Chrome 103+).');
+    let b = text.slice(QR_PREFIX.length).trim().replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    try {
+      const bytes = Uint8Array.from(atob(b), c => c.charCodeAt(0));
+      const txt = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+      const d = JSON.parse(txt);
+      if (d.v !== 1 || !d.t || !Array.isArray(d.s) || !d.s.length) throw 0;
+      return d;
+    } catch { throw new GlErr('Mã QR hỏng hoặc thiếu – quét lại.'); }
+  }
+  async function importWs(text) {
+    const d = await decodeWs(text);
+    if (abort) throw new GlErr('Đang chạy dở, đợi xong (hoặc bấm Dừng) rồi quét lại.');
+    const key = l => (l || []).map(x => x.trim().toLowerCase()).sort().join('|');
+    let w = cfg.workspaces.find(x => x.name === d.n || key(x.sources) === key(d.s)) || cfg.workspaces.find(x => !x.token && !x.sources.length);
+    const isNew = !w;
+    if (!w) { w = newWs(d.n || 'Workspace'); cfg.workspaces.push(w); }
+    Object.assign(w, { name: d.n || w.name, sources: d.s, token: d.t, ignoreSsl: !!d.i, favorites: d.f || [], selected: d.sel || [],
+      source: d.a || w.source, target: d.b || w.target, mode: d.m === 'branch' ? 'branch' : 'mr', branchBase: d.bb || '', branchName: d.bn || '' });
+    delete states[w.id]; ls.del('cache.' + w.id);   // cấu hình mới -> tải lại danh sách repo
+    save();
+    log(`Đã nhận workspace '${w.name}' từ mã QR (${isNew ? 'thêm mới' : 'cập nhật'})`, 'success');
+    out({ type: 'toast', text: `Đã nhận workspace '${w.name}'` });
+    await switchTo(w.id);
+  }
+  // Bản cũ của desktop (trước khi đổi sang GLMR1:) để token trong link "#ws=": không nhận, xoá khỏi thanh địa chỉ
+  if (location.hash.startsWith('#ws=')) history.replaceState(null, '', location.pathname + location.search);
+
+  let jsqr;
+  const loadJsQR = () => jsqr || (jsqr = new Promise((ok, no) => {
+    const sc = document.createElement('script'); sc.src = 'vendor/jsQR.js';
+    sc.onload = () => window.jsQR ? ok(window.jsQR) : no(new Error('jsQR'));
+    sc.onerror = () => { jsqr = null; no(new GlErr('Không tải được bộ đọc QR – kiểm tra mạng.')); };
+    document.head.appendChild(sc);
+  }));
+  function readCanvas(src, w, h) {
+    const k = Math.min(1, 800 / Math.max(w, h)), cw = Math.round(w * k), ch = Math.round(h * k);
+    const c = readCanvas.c || (readCanvas.c = document.createElement('canvas'));
+    c.width = cw; c.height = ch;
+    const g = c.getContext('2d', { willReadFrequently: true });
+    g.drawImage(src, 0, 0, cw, ch);
+    return window.jsQR(g.getImageData(0, 0, cw, ch).data, cw, ch, { inversionAttempts: 'dontInvert' })?.data || '';
+  }
+  // Quét QR ngay trong app: trên iPhone app ở màn hình chính có bộ nhớ riêng, mở link trong Safari không vào được app
+  async function scanQr() {
+    const box = document.createElement('div');
+    box.id = 'qrScan';
+    box.innerHTML = `<video playsinline muted autoplay></video><div class="qf"></div>
+      <div class="qt"><span>Hướng camera vào mã QR trên máy tính</span><br><small>Desktop: ⚙ → QR điện thoại</small></div>
+      <div class="qa"><label class="btn">Chọn ảnh<input type="file" accept="image/*" hidden></label><button class="btn primary">Đóng</button></div>`;
+    document.body.appendChild(box);
+    const video = box.querySelector('video'), msg = t => { box.querySelector('.qt span').textContent = t; };
+    let stream = null, done = false;
+    const close = () => { done = true; stream?.getTracks().forEach(t => t.stop()); box.remove(); };
+    const got = async text => {
+      if (done || !text) return false;
+      if (!text.startsWith(QR_PREFIX)) { msg('Mã này không phải QR workspace – mở ⚙ → QR điện thoại trên máy tính'); return false; }
+      close();
+      try { await importWs(text); } catch (e) { out({ type: 'error', text: desc(e) }); }
+      return true;
+    };
+    box.querySelector('button').onclick = close;
+    box.querySelector('input').onchange = async e => {
+      const f = e.target.files?.[0]; if (!f) return;
+      try {
+        await loadJsQR();
+        const bm = await createImageBitmap(f); const t = readCanvas(bm, bm.width, bm.height); bm.close?.();
+        if (!t) msg('Không thấy mã QR trong ảnh'); else await got(t);
+      } catch (err) { msg(desc(err)); }
+    };
+    try {
+      await loadJsQR();
+      if (!navigator.mediaDevices?.getUserMedia) throw new GlErr('Trình duyệt không cho mở camera – dùng nút Chọn ảnh (chụp màn hình mã QR).');
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      if (done) return stream.getTracks().forEach(t => t.stop());
+      video.srcObject = stream; await video.play().catch(() => { });
+      const tick = async () => {
+        if (done) return;
+        if (video.readyState >= 2 && video.videoWidth && await got(readCanvas(video, video.videoWidth, video.videoHeight))) return;
+        setTimeout(tick, 150);
+      };
+      tick();
+    } catch (e) {
+      msg(e?.name === 'NotAllowedError' ? 'Chưa cho phép camera – bật lại trong Cài đặt, hoặc dùng nút Chọn ảnh.' : desc(e));
+    }
+  }
+
+  // ------------------------------------------------------------------ nút riêng của bản điện thoại
+  document.addEventListener('DOMContentLoaded', () => {
+    const $ = q => document.querySelector(q);
+    // Thanh dưới: thêm tab "Repo" (về danh sách repo). Desktop phải bấm lại tab đang mở mới đóng panel – trên điện thoại không ai biết.
+    const PANES = { '#pipesp': '#btnPipes', '#logp': '#btnLog', '#mrp': '#btnMr' };
+    const fg = $('.foot .fgrp');
+    if (fg) {
+      const home = document.createElement('button');
+      home.id = 'btnHome'; home.title = 'Danh sách repo';
+      home.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7M6 9.5V20h12V9.5"/></svg>Repo';
+      fg.prepend(home);
+      const sync = () => {
+        let any = false;
+        for (const [p, b] of Object.entries(PANES)) { const open = !$(p).hidden; any ||= open; $(b)?.classList.toggle('on', open); }
+        home.classList.toggle('on', !any);
+      };
+      home.onclick = () => { for (const p of Object.keys(PANES)) $(p).hidden = true; sync(); scrollTo(0, 0); };
+      for (const p of Object.keys(PANES)) new MutationObserver(sync).observe($(p), { attributes: true, attributeFilter: ['hidden'] });
+      sync();
+    }
+    // Cài đặt workspace: nút quét QR từ bản máy tính (khỏi nhập link + token)
+    const cb = $('#btnConnect');
+    if (cb) {
+      const b = document.createElement('button');
+      b.id = 'btnScan'; b.className = 'btn';
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M8 8h3v3H8zM13 13h3v3h-3z"/></svg>Quét QR từ máy tính';
+      b.onclick = () => scanQr().catch(e => out({ type: 'error', text: desc(e) }));
+      cb.before(b);
+    }
+  });
 
   // ------------------------------------------------------------------ bàn phím điện thoại
   // Ô branch / URL / token: tắt tự viết hoa + tự sửa (iOS biến "pre-uat" thành "Pre-uat"), đặt nút Enter cho đúng việc.

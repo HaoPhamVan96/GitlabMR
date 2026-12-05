@@ -101,6 +101,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .conn .ws-head .lbl{font-size:12px;font-weight:700}
 .conn .ws-head .in{flex:1;max-width:320px;font-weight:600}
 .conn .ws-head .btn{margin-left:auto}
+.conn .ws-head #wsQr:not([hidden])~#wsDel{margin-left:0}
 .conn .cred{display:flex;gap:8px;min-width:0}
 .conn .cred .in{flex:1;min-width:0}
 .conn .cred #gUser{flex:0 1 180px}
@@ -342,6 +343,9 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .modal ul{margin:0;padding:8px 10px 8px 26px;max-height:170px;overflow:auto;background:var(--line2);border-radius:7px;font-size:12px}
 .modal .warn{margin-top:10px;color:var(--warn);font-size:12px}
 .modal .act{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+#qrModal .card{width:min(360px,92vw);max-height:94vh;overflow:auto;text-align:center}
+#qrImg{width:min(300px,80vw,52vh);aspect-ratio:1;image-rendering:pixelated;margin:8px auto 4px;display:block;border-radius:8px;background:#fff}
+#qrModal .hint{font-size:12px;color:var(--muted);line-height:1.5;text-align:left}
 #zModal{z-index:40}
 #zModal .card{width:min(500px,92vw)}
 /* Popup Auto: menu dọc bên trái, nội dung bên phải */
@@ -455,6 +459,7 @@ body.locked .toast{z-index:1100}
       <button data-kind="gerrit">Gerrit</button>
     </div>
     <input id="wsName" class="in" placeholder="Tên workspace (vd: peoplex, peoplex2024)" spellcheck="false">
+    <button id="wsQr" class="btn sm" title="Mã QR chuyển workspace này (link + token + ★) sang bản điện thoại: mở app trên điện thoại → ⚙ → Quét QR">QR điện thoại</button>
     <button id="wsDel" class="btn sm danger" title="Xoá workspace này">Xoá</button>
   </div>
   <div class="src-head"><b id="srcTitle">Group / repo</b><span id="srcHint" class="hint"></span></div>
@@ -568,6 +573,15 @@ body.locked .toast{z-index:1100}
   <button id="spOk" class="btn primary">Hẹn merge</button>
 </div>
 
+<div id="qrModal" class="modal" hidden>
+  <div class="card">
+    <h3>Chuyển workspace sang điện thoại</h3>
+    <img id="qrImg" alt="Mã QR workspace">
+    <div class="hint">Trên điện thoại: mở app GitLab MR (đã bật VPN) → bấm ⚙ (góc phải) → <b>Quét QR từ máy tính</b>. Camera thường không đọc được mã này (cố ý, để token không vào lịch sử trình duyệt).<br>
+    <span style="color:var(--warn)">Mã có token GitLab – đừng để người khác chụp. Tự đóng sau <b id="qrLeft">60</b> giây.</span></div>
+    <div class="act"><button id="qrClose" class="btn primary">Đóng</button></div>
+  </div>
+</div>
 <div id="modal" class="modal" hidden>
   <div class="card">
     <h3 id="mTitle"></h3>
@@ -883,6 +897,7 @@ function applyKind() {
   $('#srcTitle').textContent = K.title; $('#srcHint').textContent = K.hint; $('#url').placeholder = K.ph;
   $('#gUser').hidden = !g;
   $('#autoBtn').hidden = !g; if (!g) $('#autoDlg').hidden = true;
+  $('#wsQr').hidden = g;
   document.querySelectorAll('#kindSeg button').forEach(b => b.classList.toggle('on', b.dataset.kind === S.kind));
   tokenHint(); applyMode();
 }
@@ -1859,6 +1874,11 @@ const H = {
     renderZalo();
     toast(`Đã thêm ${d.name || d.id} – sửa tên nếu muốn rồi bấm Lưu`);
   },
+  wsQr(d) {
+    $('#qrImg').src = d.img; $('#qrModal').hidden = false;
+    let left = 60; $('#qrLeft').textContent = left;
+    clearInterval(qrTimer); qrTimer = setInterval(() => { if (--left <= 0 || $('#qrModal').hidden) return qrHide(); $('#qrLeft').textContent = left; }, 1000);
+  },
   wsInfo(d) {
     // Chuyển sang workspace khác: nạp cấu hình của nó, xoá danh sách đang hiện
     S.wsActive = d.id; S.wsHasToken = !!d.hasToken; $('#schedPop').hidden = true; renderSched();
@@ -2305,6 +2325,14 @@ $('#wsTabs').addEventListener('click', e => {
   send('switch', { id: b.dataset.ws });
 });
 $('#wsAdd').onclick = () => { if (!S.busy) send('addWs'); };
+let qrTimer;
+function qrHide() { clearInterval(qrTimer); $('#qrModal').hidden = true; $('#qrImg').removeAttribute('src'); }
+$('#qrClose').onclick = qrHide;
+$('#wsQr').onclick = () => {
+  if (S.kind !== 'gitlab') return toast('Bản điện thoại chỉ dùng workspace GitLab', true);
+  if (!S.wsHasToken) return toast('Kết nối workspace này trước đã', true);
+  send('wsQr', { id: S.wsActive });
+};
 let delTimer;
 $('#wsDel').onclick = () => {
   const b = $('#wsDel');
@@ -2429,7 +2457,7 @@ $('#btnCheck').onclick = () => run(true);
 $('#btnRun').onclick = () => run(false);
 $('#btnStop').onclick = () => send('stop');
 $('#mNo').onclick = () => $('#modal').hidden = true;
-document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#schedPop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#modal').hidden = true; if (!$('#qrModal').hidden) qrHide(); if (!$('#zModal').hidden) $('#zClose').click(); else if (!$('#autoDlg').hidden) autoClose(); $('#pop').hidden = true; $('#schedPop').hidden = true; $('#logp').hidden = true; $('#mrp').hidden = true; $('#pipesp').hidden = true; $('#btnPipes').classList.remove('on'); } });
 
 $('#btnLog').onclick = () => {
   if (showPanel('#logp')) { S.errs = 0; $('#logBadge').hidden = true; $('#log').scrollTop = $('#log').scrollHeight; }

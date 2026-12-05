@@ -261,6 +261,9 @@ public sealed partial class AppHost
                 case "deleteWs":
                     if (_cts == null) await DeleteWorkspaceAsync(Str(m, "id"));
                     break;
+                case "wsQr":
+                    SendWsQr(Str(m, "id"));
+                    break;
                 case "connect":
                     await GuardAsync(ct => ConnectAsync(Str(m, "kind"), Str(m, "name"), Str(m, "user"), (string?)m["urls"] ?? "", Str(m, "token"), Bool(m, "ignoreSsl"), ct));
                     break;

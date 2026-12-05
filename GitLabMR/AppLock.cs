@@ -256,7 +256,7 @@ public sealed partial class AppHost
             case "pipeRun": case "pipeRerun": case "pipeCancel": case "pipeRetry": case "jobRetry": case "pipeRetryFailed": ids.Add("pipeline"); break;
             case "autoRun": ids.Add("auto"); break;
             case "applyUpdate": ids.Add("update"); break;
-            case "deleteWs": ids.Add("secrets"); break;
+            case "deleteWs": case "wsQr": ids.Add("secrets"); break;
             case "connect": if (Str(m, "token").Length > 0) ids.Add("secrets"); break;
             case "lockSave": if (LockActive) ids.Add("lockcfg"); break;
             case "autoSave":
@@ -308,6 +308,7 @@ public sealed partial class AppHost
         "autoRun" => "Quét Auto ngay",
         "applyUpdate" => "Cập nhật và khởi động lại",
         "deleteWs" or "connect" => "Đổi token / workspace",
+        "wsQr" => "Hiện mã QR workspace (có token)",
         "lockSave" => "Đổi cấu hình khoá",
         "autoSave" => ids.Contains("autoReal") ? "Chuyển Auto sang chạy thật" : "Lưu cấu hình Auto",
         _ => "Xác thực",

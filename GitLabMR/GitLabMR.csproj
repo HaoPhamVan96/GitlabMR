@@ -9,7 +9,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GitLabMR</AssemblyName>
     <RootNamespace>GitLabMR</RootNamespace>
-    <Version>1.9.42</Version>
+    <Version>1.9.43</Version>
     <ApplicationIcon>assets/icon.ico</ApplicationIcon>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
     <InvariantGlobalization>true</InvariantGlobalization>
@@ -18,6 +18,7 @@
   <ItemGroup>
     <!-- Photino: cá»­a sá»• webview Ä‘a ná»n táº£ng (Windows = WebView2, macOS = WKWebView) -->
     <PackageReference Include="Photino.NET" Version="3.2.3" />
+    <PackageReference Include="QRCoder" Version="1.9.0" />
     <PackageReference Include="Velopack" Version="1.2.161" />
     <!-- Nghe sự kiện Windows khoá màn hình / ngủ để khoá app -->
     <PackageReference Include="Microsoft.Win32.SystemEvents" Version="8.0.0" Condition="$([MSBuild]::IsOSPlatform('Windows'))" />

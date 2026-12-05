@@ -47,6 +47,8 @@ fs.rmSync(out, { recursive: true, force: true });
 fs.mkdirSync(out, { recursive: true });
 fs.writeFileSync(path.join(out, 'index.html'), html);
 fs.copyFileSync(path.join(root, 'GitLabMR', 'assets', 'icon.png'), path.join(out, 'icon.png'));
+fs.mkdirSync(path.join(out, 'vendor'));
+for (const f of ['jsQR.js', 'jsQR.LICENSE']) fs.copyFileSync(path.join(root, 'mobile', 'vendor', f), path.join(out, 'vendor', f)); // đọc QR (Apache-2.0), chỉ tải khi bấm Quét
 fs.writeFileSync(path.join(out, 'manifest.webmanifest'), JSON.stringify({
   name: 'GitLab MR', short_name: 'GitLab MR', start_url: './', scope: './', display: 'standalone',
   background_color: '#f4f5f7', theme_color: '#4f5bd5', lang: 'vi',
