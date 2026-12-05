@@ -22,7 +22,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 | `Tray.cs`, `TrayIcon.cs` | Khay hệ thống (Win32) |
 | `Updater.cs` | Tự cập nhật bằng Velopack (Windows + macOS đều qua feed GitHub Releases) |
 | `AppLock.cs`, `DeviceAuth.cs` | Khoá app bằng xác thực máy (Windows Hello / mật khẩu máy; macOS Touch ID qua osascript): `GateAsync` chặn thao tác nhạy cảm trong `OnMessage` (mức 1 luôn hỏi, mức 2 nhớ vài phút), khoá khi mở app / khay / Win+L / idle. Auto vẫn chạy nền khi khoá. Lối thoát: env `GITLABMR_NOLOCK=1` |
-| `WsQr.cs` | Nút **QR điện thoại** (⚙ workspace GitLab): `wsQr` → mã QR (QRCoder) chứa `GLMR1:` + base64url(deflate-raw JSON: link, token, ★, tick, branch) – cố ý không phải link, chỉ app quét được. Qua khoá app mức 1 (`secrets`); UI tự đóng sau 60 giây |
+| `WsQr.cs` | Nút **QR điện thoại** (⚙ workspace GitLab): `wsQr` → mã QR (QRCoder) chứa `GLMR1:` + base64url(deflate-raw JSON `{v:2, w:[…]}`: **mọi** workspace GitLab đã kết nối, workspace đang mở đứng đầu; mỗi cái có link, token, ★, tick, branch). Mobile vẫn nhận `v:1` (1 workspace) của bản 1.9.43–1.9.45 – cố ý không phải link, chỉ app quét được. Qua khoá app mức 1 (`secrets`); UI tự đóng sau 60 giây |
 | `Platform.cs` | `Platform.AppData` (đọc env `APPDATA` khi có `GITLABMR_INSTANCE`, để test cô lập), mã hoá token |
 
 ## Quy ước quan trọng
@@ -52,6 +52,7 @@ Repo: https://github.com/HaoPhamVan96/GitlabMR · Windows là nền chính, macO
 - Chạy thử: `node scripts/build-mobile.js` rồi mở `publish/mobile` qua `.claude/launch.json` (cấu hình `mobile`, cổng 8787), khung mobile 375×812.
 - Riêng mobile (chèn bằng JS trong `backend.js`, không có trong `ui.html`): tab **Repo** ở thanh dưới (đóng mọi panel), nút **Quét QR từ máy tính** trong ⚙ (camera + `mobile/vendor/jsQR.js`, tải khi bấm); mã `GLMR1:` không phải link nên token không vào lịch sử trình duyệt.
 - iPhone hay "dính" trang lệch sau khi bật/tắt bàn phím: `mobile.css` khoá `html,body{position:fixed}`, `backend.js` tự `scrollTo(0,0)` khi trang lệch mà không đang gõ. Version mobile hiện cuối ⚙ (`#mVer`, kèm nút Tải bản mới).
+- UI mobile riêng (JS trong `backend.js` + `mobile.css`, desktop không đổi): chọn workspace bằng nút `#wsPick` (tên ▾) mở `#wsTabs` thành danh sách dọc; ô CI pipeline chạm = bật/tắt popup job (không mở GitLab, tránh hover/click của desktop), popup thành tấm từ đáy lên, chạm nền để đóng; panel Pipeline / Nhật ký / Link là màn riêng (ẩn thanh branch, nút Kiểm tra / Tạo MR, hàng tab trong dock); badge thanh dưới chỉ hiện số; toast ở gần thanh dưới. Rà UI: dựng GitLab giả bằng cách chặn `fetch` tới 1 host giả trong trang thử.
 - Đưa lên: push `main` có đổi `mobile/**` / `ui.html` → `.github/workflows/pages.yml` deploy GitHub Pages (bật 1 lần: Settings → Pages → Source: GitHub Actions).
 
 ## Việc hay gặp

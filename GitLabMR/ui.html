@@ -459,7 +459,7 @@ body.locked .toast{z-index:1100}
       <button data-kind="gerrit">Gerrit</button>
     </div>
     <input id="wsName" class="in" placeholder="Tên workspace (vd: peoplex, peoplex2024)" spellcheck="false">
-    <button id="wsQr" class="btn sm" title="Mã QR chuyển workspace này (link + token + ★) sang bản điện thoại: mở app trên điện thoại → ⚙ → Quét QR">QR điện thoại</button>
+    <button id="wsQr" class="btn sm" title="Mã QR chuyển mọi workspace GitLab (link + token + ★) sang bản điện thoại: mở app trên điện thoại → ⚙ → Quét QR">QR điện thoại</button>
     <button id="wsDel" class="btn sm danger" title="Xoá workspace này">Xoá</button>
   </div>
   <div class="src-head"><b id="srcTitle">Group / repo</b><span id="srcHint" class="hint"></span></div>
@@ -576,6 +576,7 @@ body.locked .toast{z-index:1100}
 <div id="qrModal" class="modal" hidden>
   <div class="card">
     <h3>Chuyển workspace sang điện thoại</h3>
+    <div id="qrNames" class="hint" style="text-align:center"></div>
     <img id="qrImg" alt="Mã QR workspace">
     <div class="hint">Trên điện thoại: mở app GitLab MR (đã bật VPN) → bấm ⚙ (góc phải) → <b>Quét QR từ máy tính</b>. Camera thường không đọc được mã này (cố ý, để token không vào lịch sử trình duyệt).<br>
     <span style="color:var(--warn)">Mã có token GitLab – đừng để người khác chụp. Tự đóng sau <b id="qrLeft">60</b> giây.</span></div>
@@ -1876,6 +1877,7 @@ const H = {
   },
   wsQr(d) {
     $('#qrImg').src = d.img; $('#qrModal').hidden = false;
+    $('#qrNames').textContent = (d.names || []).length + ' workspace GitLab: ' + (d.names || []).join(', ');
     let left = 60; $('#qrLeft').textContent = left;
     clearInterval(qrTimer); qrTimer = setInterval(() => { if (--left <= 0 || $('#qrModal').hidden) return qrHide(); $('#qrLeft').textContent = left; }, 1000);
   },
@@ -2330,7 +2332,6 @@ function qrHide() { clearInterval(qrTimer); $('#qrModal').hidden = true; $('#qrI
 $('#qrClose').onclick = qrHide;
 $('#wsQr').onclick = () => {
   if (S.kind !== 'gitlab') return toast('Bản điện thoại chỉ dùng workspace GitLab', true);
-  if (!S.wsHasToken) return toast('Kết nối workspace này trước đã', true);
   send('wsQr', { id: S.wsActive });
 };
 let delTimer;

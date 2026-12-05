@@ -166,3 +166,57 @@ body:has(#conn:not([hidden])) .list{display:none}   /* đang mở ⚙: không b�
 .conn .cred[hidden],.conn .src-head[hidden],.conn #url[hidden],.conn > label.mini[hidden],#btnConnect[hidden]{display:none!important}
 #btnTokTay{grid-column:1/-1;justify-self:center;background:none;border:0;color:var(--accent);font:inherit;font-size:12px;padding:6px 10px;margin:-4px 0}
 body:has(#conn:not([hidden])) .foot{margin-top:auto}   /* danh sách ẩn khi mở ⚙: thanh dưới vẫn nằm đáy màn hình */
+
+/* ---- chọn workspace: nút "tên ▾" + danh sách dọc (thay hàng tab cuộn ngang). Hàng trên: [workspace ▾] … [N project ⚙] [+] */
+.top{position:relative;flex-wrap:nowrap}
+#wsPick{order:0;flex:1 1 auto;min-width:0;display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:10px;
+  border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:13px}
+#wsPick b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:650}
+#wsPick em{font-style:normal;font-size:11px;color:var(--muted);background:var(--line2);border-radius:8px;padding:1px 6px;font-variant-numeric:tabular-nums}
+#wsPick svg{width:15px;height:15px;margin-left:auto;flex:none;fill:none;stroke:currentColor;stroke-width:2;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.top.ws-open #wsPick svg{transform:rotate(180deg)}
+#wsPick .dot{flex:none}
+.conn-chip{order:1;flex:none;max-width:44%}
+#roTag{order:2}
+#wsAdd{order:3}
+#wsTabs{display:none;position:absolute;left:10px;right:10px;top:calc(100% + 6px);z-index:45;flex-direction:column;align-items:stretch;gap:2px;
+  padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 0 0 100vmax rgba(10,12,16,.25),var(--pop);
+  max-height:60dvh;overflow-y:auto;overscroll-behavior:contain;transform-origin:top center}
+.top.ws-open #wsTabs{display:flex;animation:wsIn 160ms cubic-bezier(.23,1,.32,1)}
+@keyframes wsIn{from{opacity:0;transform:scale(.97) translateY(-4px)}}
+#wsTabs .wstab{max-width:none;height:44px;padding:0 12px;border-radius:9px;border:0;background:none;justify-content:flex-start;font-size:13.5px}
+#wsTabs .wstab.on{background:var(--accent-soft);color:var(--accent)}
+#wsTabs .wstab .t{font-family:inherit;font-size:13.5px;white-space:normal;word-break:break-word}
+/* ---- popup job pipeline: nền mờ phía sau = chạm ra ngoài để đóng */
+#ciPop:not([hidden]){box-shadow:0 0 0 100vmax rgba(10,12,16,.35),var(--pop);max-height:70dvh;overflow:auto}
+/* ---- panel Pipeline / Nhật ký / Link = 1 màn riêng: bỏ hàng tab trùng thanh dưới, nút ✕ (đã có tab Repo), thanh branch và nút Kiểm tra / Tạo MR */
+.dbar,#pipeClose,#logClose,#mrClose{display:none!important}
+body:has(#dock:not([hidden])) .bar,
+body:has(#dock:not([hidden])) #btnCheck,body:has(#dock:not([hidden])) #btnRun,body:has(#dock:not([hidden])) #btnStop,
+body:has(#dock:not([hidden])) .foot .sum{display:none!important}
+body:has(#dock:not([hidden])) #dock{margin-top:8px}
+/* ---- thanh dưới: 4 tab chia đều, badge chỉ hiện số */
+.foot .fgrp button{flex:1 1 0;min-width:0}
+.foot .fgrp .cnt,.foot .fgrp .badge{font-size:0!important;padding:0 5px!important;min-width:16px!important;height:16px!important;line-height:16px!important;text-align:center}
+.foot .fgrp .cnt::after,.foot .fgrp .badge::after{content:attr(data-n);font-size:10.5px;font-weight:700}
+/* ---- popup job = tấm từ đáy lên (gần ngón cái), các bước xếp dọc thay vì cuộn ngang */
+#ciPop{left:8px!important;right:8px!important;top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;max-width:none!important;
+  border-radius:16px;padding:18px 12px 12px!important;animation:sheetIn 200ms cubic-bezier(.32,.72,0,1)}
+#ciPop::before{content:"";position:absolute;top:7px;left:50%;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line)}
+@keyframes sheetIn{from{transform:translateY(24px);opacity:0}}
+#ciPop .pp-cols{flex-direction:column;overflow:visible;gap:8px}
+#ciPop .pp-col{min-width:0;max-width:none;width:100%;box-sizing:border-box}
+#ciPop .pp-job{padding:9px 8px;min-height:40px;box-sizing:border-box}
+#ciPop .pp-job .jr{width:32px;height:32px}
+#ciPop .pp-h a{padding:8px 0 8px 8px}
+@media (prefers-reduced-motion:reduce){#ciPop{animation:none}}
+/* ---- gợi ý branch: mỗi dòng đủ 44px để chạm */
+#ac .it{min-height:44px;box-sizing:border-box;padding-top:0;padding-bottom:0;display:flex;align-items:center}
+/* ---- toast: gần thanh dưới (vùng ngón cái), không che chọn workspace; chạm để tắt; báo cho trình đọc màn hình */
+.toast{top:auto;bottom:calc(118px + env(safe-area-inset-bottom,0px));max-width:calc(100% - 32px);width:max-content;text-align:center;
+  font-size:13px;line-height:1.4;padding:10px 14px;border-radius:12px;animation:toastIn 180ms cubic-bezier(.23,1,.32,1)}
+@keyframes toastIn{from{opacity:0;transform:translateX(-50%) translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.toast{animation:none}}
+/* ---- trạng thái trống của Nhật ký / Link */
+#log:empty::before{content:"Chưa có nhật ký. Kết nối, Kiểm tra, Tạo MR… sẽ ghi ở đây.";color:var(--faint);font-family:inherit;white-space:normal}
+#mrText:placeholder-shown{font-family:inherit}

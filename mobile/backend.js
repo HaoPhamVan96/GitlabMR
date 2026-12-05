@@ -138,16 +138,7 @@
 
   // ------------------------------------------------------------------ workspace
   const hostOf = w => { try { return parseRef(w.sources[0]).host; } catch { return ''; } };
-  function shortHost(h) {
-    if (!h) return '';
-    h = h.split(':')[0].replace(/^www\./i, '');
-    const p = h.split('.');
-    if (p.length <= 2 || p.every(x => /^\d+$/.test(x))) return h;
-    p.pop();
-    if (p.length > 2 && ['com', 'co', 'net', 'org', 'edu', 'gov'].includes(p[p.length - 1])) p.pop();
-    return p.join('.');
-  }
-  const sendWsList = () => out({ type: 'wsList', active: ws.id, items: cfg.workspaces.map(w => { const h = hostOf(w); return { id: w.id, name: w.name, kind: 'gitlab', host: h, shortHost: shortHost(h), connected: St(w).connected, auto: false }; }) });
+  const sendWsList = () => out({ type: 'wsList', active: ws.id, items: cfg.workspaces.map(w => { const h = hostOf(w); return { id: w.id, name: w.name, kind: 'gitlab', host: h, shortHost: '', connected: St(w).connected, auto: false }; }) });
   const isExcluded = p => (cfg.exclude || []).some(x => x && (p + '/').toLowerCase().includes(x.toLowerCase()));
   function commonNs(paths) {
     let c = null;
@@ -584,24 +575,29 @@
       const bytes = Uint8Array.from(atob(b), c => c.charCodeAt(0));
       const txt = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
       const d = JSON.parse(txt);
-      if (d.v !== 1 || !d.t || !Array.isArray(d.s) || !d.s.length) throw 0;
-      return d;
+      const list = d.v === 2 ? d.w : d.v === 1 ? [d] : null;   // v1: 1 workspace (bản desktop 1.9.43–1.9.45), v2: mọi workspace
+      if (!Array.isArray(list) || !list.length || list.some(x => !x.t || !Array.isArray(x.s) || !x.s.length)) throw 0;
+      return list;
     } catch { throw new GlErr('Mã QR hỏng hoặc thiếu – quét lại.'); }
   }
   async function importWs(text) {
-    const d = await decodeWs(text);
+    const list = await decodeWs(text);
     if (abort) throw new GlErr('Đang chạy dở, đợi xong (hoặc bấm Dừng) rồi quét lại.');
     const key = l => (l || []).map(x => x.trim().toLowerCase()).sort().join('|');
-    let w = cfg.workspaces.find(x => x.name === d.n || key(x.sources) === key(d.s)) || cfg.workspaces.find(x => !x.token && !x.sources.length);
-    const isNew = !w;
-    if (!w) { w = newWs(d.n || 'Workspace'); cfg.workspaces.push(w); }
-    Object.assign(w, { name: d.n || w.name, sources: d.s, token: d.t, ignoreSsl: !!d.i, favorites: d.f || [], selected: d.sel || [],
-      source: d.a || w.source, target: d.b || w.target, mode: d.m === 'branch' ? 'branch' : 'mr', branchBase: d.bb || '', branchName: d.bn || '' });
-    delete states[w.id]; ls.del('cache.' + w.id);   // cấu hình mới -> tải lại danh sách repo
+    const done = [];
+    for (const d of list) {
+      let w = cfg.workspaces.find(x => x.name === d.n || key(x.sources) === key(d.s)) || cfg.workspaces.find(x => !x.token && !x.sources.length);
+      const isNew = !w;
+      if (!w) { w = newWs(d.n || 'Workspace'); cfg.workspaces.push(w); }
+      Object.assign(w, { name: d.n || w.name, sources: d.s, token: d.t, ignoreSsl: !!d.i, favorites: d.f || [], selected: d.sel || [],
+        source: d.a || w.source, target: d.b || w.target, mode: d.m === 'branch' ? 'branch' : 'mr', branchBase: d.bb || '', branchName: d.bn || '' });
+      delete states[w.id]; ls.del('cache.' + w.id);   // cấu hình mới -> tải lại danh sách repo
+      done.push(w);
+      log(`Đã nhận workspace '${w.name}' từ mã QR (${isNew ? 'thêm mới' : 'cập nhật'})`, 'success');
+    }
     save();
-    log(`Đã nhận workspace '${w.name}' từ mã QR (${isNew ? 'thêm mới' : 'cập nhật'})`, 'success');
-    out({ type: 'toast', text: `Đã nhận workspace '${w.name}'` });
-    await switchTo(w.id);
+    out({ type: 'toast', text: done.length === 1 ? `Đã nhận workspace '${done[0].name}'` : `Đã nhận ${done.length} workspace: ${done.map(w => w.name).join(', ')}` });
+    await switchTo(done[0].id);   // workspace đang mở trên desktop đứng đầu
   }
   // Bản cũ của desktop (trước khi đổi sang GLMR1:) để token trong link "#ws=": không nhận, xoá khỏi thanh địa chỉ
   if (location.hash.startsWith('#ws=')) history.replaceState(null, '', location.pathname + location.search);
@@ -684,6 +680,56 @@
       home.onclick = () => { for (const p of Object.keys(PANES)) $(p).hidden = true; sync(); scrollTo(0, 0); };
       for (const p of Object.keys(PANES)) new MutationObserver(sync).observe($(p), { attributes: true, attributeFilter: ['hidden'] });
       sync();
+    }
+    // Chọn workspace: thay hàng tab (nhiều workspace thì cuộn ngang / xuống nhiều hàng) bằng 1 nút "tên ▾" + danh sách dọc.
+    // Danh sách chính là #wsTabs của ui.html (vẫn do renderWsTabs vẽ, click vẫn do ui.html xử lý) – chỉ đổi cách hiện.
+    const tabs = $('#wsTabs'), top = $('.top');
+    if (tabs && top) {
+      const pick = document.createElement('button');
+      pick.id = 'wsPick'; pick.type = 'button'; pick.setAttribute('aria-haspopup', 'listbox'); pick.setAttribute('aria-expanded', 'false');
+      top.prepend(pick);
+      const setOpen = on => { top.classList.toggle('ws-open', on); pick.setAttribute('aria-expanded', String(on)); };
+      const label = () => {
+        const on = tabs.querySelector('.wstab.on'), n = tabs.querySelectorAll('.wstab').length;
+        pick.innerHTML = `<span class="dot${on?.querySelector('.dot.ok') ? ' ok' : ''}"></span><b>${on ? on.querySelector('.t').textContent.replace(/[<>&]/g, '') : 'Workspace'}</b>` +
+          (n > 1 ? `<em>${n}</em>` : '') + '<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
+        pick.disabled = !!tabs.querySelector('.wstab[disabled]');
+      };
+      new MutationObserver(label).observe(tabs, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'disabled'] });
+      label();
+      pick.onclick = () => setOpen(!top.classList.contains('ws-open'));
+      // Chạm workspace đang mở trong danh sách: chỉ đóng danh sách (desktop thì mở ⚙)
+      tabs.addEventListener('click', e => { const b = e.target.closest('.wstab'); if (!b) return; if (b.classList.contains('on')) e.stopImmediatePropagation(); setOpen(false); }, true);
+      document.addEventListener('pointerdown', e => { if (top.classList.contains('ws-open') && !e.target.closest('#wsTabs,#wsPick')) setOpen(false); }, true);
+    }
+    // Toast: chạm để tắt sớm; báo cho trình đọc màn hình. Link trống: nói rõ link sẽ hiện ở đây.
+    const tt = $('#toast');
+    if (tt) { tt.setAttribute('role', 'status'); tt.setAttribute('aria-live', 'polite'); tt.addEventListener('click', () => { tt.hidden = true; }); }
+    $('#mrText')?.setAttribute('placeholder', 'Chưa có link. Tạo MR / tạo branch xong, link kết quả hiện ở đây để copy.');
+    // Badge ở thanh dưới ("2 running", "2 fail", số log): trên điện thoại chỉ hiện số cho vừa 4 tab (màu vẫn phân biệt fail / running)
+    for (const el of document.querySelectorAll('.foot .fgrp .cnt, .foot .fgrp .badge')) {
+      const n = () => { const v = (el.textContent.match(/\d+/) || [''])[0]; if (el.dataset.n !== v) el.dataset.n = v; };
+      new MutationObserver(n).observe(el, { childList: true, characterData: true, subtree: true }); n();
+    }
+    // Popup job của pipeline. Desktop: rê chuột vào = popup, click = mở pipeline trên GitLab, rê ra = tắt.
+    // Điện thoại không có rê chuột: chạm ô CI vừa bật popup vừa nhảy sang GitLab, rồi popup kẹt lại. Trên điện thoại:
+    // chạm ô CI = bật / tắt popup (không mở GitLab – đã có "Mở pipeline ↗" trong popup và nút ↗), chạm ra ngoài = tắt.
+    const pop = $('#ciPop');
+    if (pop) {
+      let swallow = 0;   // chạm nền để đóng: nuốt luôn cú click đó, không bấm nhầm nút nằm dưới nền
+      const close = () => { pop.hidden = true; if (typeof hidePipePop === 'function') hidePipePop(true); };
+      document.addEventListener('mouseover', e => { if (e.target.closest?.('[data-pipe]')) e.stopPropagation(); }, true);
+      document.addEventListener('mouseout', e => { if (e.target.closest?.('[data-pipe]')) e.stopPropagation(); }, true);
+      pop.addEventListener('mouseleave', e => e.stopImmediatePropagation(), true);
+      document.addEventListener('click', e => {
+        if (Date.now() < swallow) { e.preventDefault(); e.stopPropagation(); swallow = 0; return; }
+        const c = e.target.closest('[data-pipe]');
+        if (!c || c.closest('#ciPop') || typeof showPipePop !== 'function') return;
+        e.preventDefault(); e.stopPropagation();
+        const id = c.closest('#rows') ? +c.dataset.pipe : c.dataset.pipe;
+        if (!pop.hidden && String(pipePopId) === String(id)) close(); else showPipePop(c, id);
+      }, true);
+      document.addEventListener('pointerdown', e => { if (!pop.hidden && !e.target.closest('#ciPop,[data-pipe]')) { close(); swallow = Date.now() + 600; } }, true);
     }
     // Dòng version cuối ⚙ (desktop hiện ở góc trái, mobile ẩn chỗ đó) + nút lấy bản mới ngay
     const conn = $('#conn');

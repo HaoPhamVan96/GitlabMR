@@ -70,7 +70,7 @@ Vào tab **Actions** (artifact của mỗi lần build) hoặc **Releases** (khi
 Bản web (PWA) ở **https://haophamvan96.github.io/GitlabMR/**: bật VPN công ty, mở link bằng Safari (iPhone) hoặc Chrome (Android)
 → **Chia sẻ → Thêm vào MH chính** (Android: menu ⋮ → *Thêm vào màn hình chính*) là có icon như app.
 Giao diện giống bản desktop, gọi thẳng GitLab API từ điện thoại; token chỉ lưu trên máy đó.
-**Chuyển workspace từ máy tính, khỏi nhập lại:** desktop ⚙ → **QR điện thoại** (qua khoá app, tự đóng sau 60 giây) → điện thoại ⚙ → **Quét QR từ máy tính** (ô link / token ẩn sau *Nhập tay*, chỉ cần khi không có máy tính) (hoặc *Chọn ảnh* chụp mã). Mã chỉ quét được trong app (camera thường không mở được, để token không vào lịch sử trình duyệt); mã có link + token + ★, đừng để người khác chụp / đừng bấm khi đang share màn hình.
+**Chuyển workspace từ máy tính, khỏi nhập lại:** desktop ⚙ → **QR điện thoại** (1 mã chứa **mọi** workspace GitLab, qua khoá app, tự đóng sau 60 giây) → điện thoại ⚙ → **Quét QR từ máy tính** (ô link / token ẩn sau *Nhập tay*, chỉ cần khi không có máy tính) (hoặc *Chọn ảnh* chụp mã). Mã chỉ quét được trong app (camera thường không mở được, để token không vào lịch sử trình duyệt); mã có link + token + ★, đừng để người khác chụp / đừng bấm khi đang share màn hình.
 Thanh dưới có tab **Repo** để quay về danh sách repo khi đang xem Pipeline / Nhật ký / Link.
 Có: workspace GitLab, tạo / merge MR hàng loạt, Kiểm tra (conflict), tạo branch, panel Pipeline (Old / New pipeline, retry, re-run step, cancel).
 Không có (chỉ ở desktop): Gerrit (server không cho trình duyệt gọi thẳng), Auto, Zalo, Argo, Proxy, Hẹn giờ, khoá app. Pipeline chỉ cập nhật khi app đang mở.
