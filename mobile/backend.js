@@ -687,7 +687,16 @@
         let any = false;
         for (const [p, b] of Object.entries(PANES)) { const open = !$(p).hidden; any ||= open; $(b)?.classList.toggle('on', open); }
         home.classList.toggle('on', !any);
+        // Màn rộng: cột phải luôn có 1 panel (bấm lại tab đang mở / Esc làm trống cột → mở lại Pipeline)
+        if (!any && wide.matches) setTimeout(() => { if (wide.matches && Object.keys(PANES).every(p => $(p).hidden)) $('#btnPipes')?.click(); }, 0);
       };
+      const wide = matchMedia('(min-width:900px)');
+      // Màn rộng: các tab (kèm số đếm) chuyển lên đầu cột panel bên phải; hẹp lại thì về thanh dưới.
+      const foot = $('.foot'), dock = $('#dock');
+      const place = () => { if (wide.matches) { if (fg.parentElement !== dock) dock.prepend(fg); } else if (fg.parentElement !== foot) foot.prepend(fg); sync(); };
+      wide.addEventListener('change', place);
+      // Màn rộng: bấm lại tab đang mở không đóng panel (desktop thì đóng) – cột phải luôn có nội dung
+      fg.addEventListener('click', e => { const b = e.target.closest('button'); if (wide.matches && b?.classList.contains('on')) { e.stopPropagation(); e.preventDefault(); } }, true);
       // Repo = về danh sách: đóng cả panel dưới lẫn ⚙ (khi đã kết nối – chưa kết nối thì ⚙ là màn duy nhất có ích).
       home.onclick = () => {
         for (const p of Object.keys(PANES)) $(p).hidden = true;
@@ -695,7 +704,7 @@
         sync(); scrollTo(0, 0);
       };
       for (const p of Object.keys(PANES)) new MutationObserver(sync).observe($(p), { attributes: true, attributeFilter: ['hidden'] });
-      sync();
+      place();
     }
     // Chọn workspace: thay hàng tab (nhiều workspace thì cuộn ngang / xuống nhiều hàng) bằng 1 nút "tên ▾" + danh sách dọc.
     // Danh sách chính là #wsTabs của ui.html (vẫn do renderWsTabs vẽ, click vẫn do ui.html xử lý) – chỉ đổi cách hiện.
@@ -704,7 +713,15 @@
       const pick = document.createElement('button');
       pick.id = 'wsPick'; pick.type = 'button'; pick.setAttribute('aria-haspopup', 'listbox'); pick.setAttribute('aria-expanded', 'false');
       top.prepend(pick);
-      const setOpen = on => { top.classList.toggle('ws-open', on); pick.setAttribute('aria-expanded', String(on)); };
+      // Logo + tên app: chỉ hiện ở màn rộng (mobile.css)
+      const brand = document.createElement('div');
+      brand.id = 'mBrand'; brand.setAttribute('translate', 'no');
+      brand.innerHTML = '<img src="icon.png" alt="" width="28" height="28">GitLab MR';
+      top.prepend(brand);
+      const setOpen = on => {
+        top.classList.toggle('ws-open', on); pick.setAttribute('aria-expanded', String(on));
+        top.style.setProperty('--pick-x', pick.offsetLeft + 'px');   // danh sách thả xuống canh theo nút (màn rộng có logo bên trái)
+      };
       const label = () => {
         const on = tabs.querySelector('.wstab.on'), n = tabs.querySelectorAll('.wstab').length;
         pick.innerHTML = `<span class="dot${on?.querySelector('.dot.ok') ? ' ok' : ''}"></span><b>${on ? on.querySelector('.t').textContent.replace(/[<>&]/g, '') : 'Workspace'}</b>` +
@@ -731,11 +748,22 @@
       new MutationObserver(fixEmpty).observe(rowsEl, { childList: true });
       fixEmpty();
     }
+    // Panel Pipeline: câu chữ của desktop ("Tick repos above", màn trống tiếng Anh) không khớp bố cục mobile / web → viết lại
+    const pf = $('#pipeFor'), pb = $('#pipeBody');
+    if (pf) new MutationObserver(() => {
+      const t = pf.textContent, m = /^For (\d+) ticked/.exec(t);
+      const v = m ? `Áp dụng cho ${m[1]} repo đang tick:` : /^Tick repos/.test(t) ? 'Tick repo trong danh sách để chạy pipeline:' : null;
+      if (v && v !== t) pf.textContent = v;
+    }).observe(pf, { childList: true, characterData: true, subtree: true });
+    if (pb) {
+      const fixP = () => { const e = pb.querySelector(':scope > .pempty'); if (e && /^No rounds/.test(e.textContent)) e.innerHTML = '<b>Chưa có pipeline nào</b><br>Tick repo, nhập branch rồi bấm <b>Old pipeline</b> (lấy pipeline có sẵn) hoặc <b>New pipeline</b>. Merge xong pipeline cũng tự hiện ở đây.'; };
+      new MutationObserver(fixP).observe(pb, { childList: true }); fixP();
+    }
     $('#mrText')?.setAttribute('placeholder', 'Chưa có link. Tạo MR / tạo branch xong, link kết quả hiện ở đây để copy.');
     // Thanh dưới kiểu app: icon trên, chữ dưới, badge số nằm ở góc icon. Badge gốc của ui.html ("2 running", "2 fail", số log,
     // số link) bị ẩn; mỗi cái có 1 bản sao chỉ chứa số, cập nhật theo bản gốc. Pipeline chỉ hiện 1 badge: fail (đỏ) nếu có, không thì running.
     const marks = [];
-    for (const el of document.querySelectorAll('.foot .fgrp .cnt, .foot .fgrp .badge')) {
+    for (const el of document.querySelectorAll('.fgrp .cnt, .fgrp .badge')) {
       const m = document.createElement('i');
       m.className = 'mb'; m.setAttribute('aria-hidden', 'true');
       el.parentElement.appendChild(m);
@@ -776,7 +804,7 @@
     if (conn) {
       const v = document.createElement('div');
       v.id = 'mVer';
-      v.innerHTML = `<span>GitLab MR v${window.GLMR_VERSION || '?'} · điện thoại</span><button class="btn sm">Tải bản mới</button>`;
+      v.innerHTML = `<span>GitLab MR v${window.GLMR_VERSION || '?'} · <span class="mver-phone">điện thoại</span><span class="mver-web">bản web</span></span><button class="btn sm">Tải bản mới</button>`;
       v.querySelector('button').onclick = () => {
         const go = () => location.reload();
         navigator.serviceWorker?.getRegistration().then(r => r?.update()).then(go, go) ?? go();

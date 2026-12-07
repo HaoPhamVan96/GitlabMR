@@ -232,3 +232,99 @@ body:has(#dock:not([hidden])) #dock{margin-top:8px}
 #mrText{white-space:pre-wrap!important;overflow-wrap:anywhere;word-break:break-word;overflow-x:hidden!important}
 #mrp:has(#mrText:placeholder-shown) .hd .btn{opacity:.4;pointer-events:none}
 #btnConnect{justify-content:center}
+
+#mBrand{display:none}
+/* ===== Màn rộng (mở trên laptop / máy tính bảng ngang): dãn như web, không kéo giãn bố cục điện thoại =====
+   600–899px: 1 cột giữa màn hình. ≥ 900px: trái = app (workspace, branch, repo, nút), phải = panel Pipeline / Nhật ký / Link
+   luôn mở (backend.js tự mở Pipeline khi không panel nào mở), tab Repo ẩn vì danh sách repo luôn thấy. */
+@media (min-width:600px) and (max-width:899px){
+  body{padding-left:calc((100vw - 600px) / 2)!important;padding-right:calc((100vw - 600px) / 2)!important;background:var(--bg)}
+}
+@media (min-width:900px){
+  /* khung: header full ngang / trái = thao tác (branch, repo, nút) / phải = panel có tab */
+  body{display:grid!important;grid-template-columns:clamp(340px,32vw,460px) minmax(0,1fr);
+    grid-template-rows:auto auto auto minmax(0,1fr) auto;grid-template-areas:"top top" "conn dock" "bar dock" "list dock" "foot dock";
+    padding:0 max(0px,calc((100vw - 1600px) / 2))!important;gap:0;font-size:13px}
+  html{background:var(--bg)}
+  .card{border-radius:12px;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(16,24,40,.04),0 2px 8px rgba(16,24,40,.04);border-color:transparent}
+  /* header */
+  header.top{grid-area:top;height:56px;padding:0 16px!important;gap:10px;align-items:center}
+  #mBrand{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;margin-right:6px;white-space:nowrap;letter-spacing:-.01em}
+  #mBrand img{width:28px;height:28px;border-radius:8px}
+  #wsPick{flex:0 1 auto;max-width:340px;height:36px;padding:0 12px}
+  #chip{margin-left:auto;height:36px;border-radius:18px;max-width:280px}
+  #wsAdd{order:initial;width:36px!important;height:36px!important}
+  #wsTabs{left:var(--pick-x,16px)!important;right:auto!important;width:340px;max-height:60vh}
+  /* cột trái */
+  #conn{grid-area:conn}
+  .bar{grid-area:bar}
+  main.list{grid-area:list;min-height:0}
+  #conn,.bar,main.list{margin:0 8px 12px 16px!important}
+  .foot{grid-area:foot;background:transparent!important;border:0!important;margin:0 8px 16px 16px!important;padding:0!important}
+  .foot .fgrp{display:none!important}
+  #btnHome{display:none!important}
+  #btnCheck,#btnRun,#btnStop{height:40px;font-size:14px}
+  body:has(#dock:not([hidden])) .list,body:has(#conn:not([hidden])) .list{display:flex}
+  body:has(#dock:not([hidden])) .bar{display:flex!important}
+  body:has(#dock:not([hidden])) #btnCheck:not([hidden]),body:has(#dock:not([hidden])) #btnRun:not([hidden]),
+  body:has(#dock:not([hidden])) #btnStop:not([hidden]){display:flex!important}
+  body:has(#dock:not([hidden])) .foot .sum:not(:empty){display:flex!important}
+  /* cột phải: tab Pipeline / Nhật ký / Link (chính là các nút của thanh dưới, backend.js chuyển lên đây) + panel */
+  /* panel phải = 1 thẻ: hàng tab gạch chân ở trên (chính là nút thanh dưới, backend.js chuyển lên) + nội dung */
+  #dock{grid-area:dock;margin:0 16px 16px 8px!important;min-height:0;display:flex!important;flex-direction:column;gap:0;
+    background:var(--panel);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(16,24,40,.04),0 2px 8px rgba(16,24,40,.04);overflow:hidden}
+  #dock[hidden]{display:none!important}
+  #dock>.fgrp{display:flex;align-items:stretch;gap:2px;height:46px;padding:0 10px;border-bottom:1px solid var(--line);background:none;flex:none}
+  #dock>.fgrp button{display:flex;align-items:center;gap:7px;padding:0 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;
+    border-radius:0;background:transparent;color:var(--muted);font-size:13.5px;font-weight:600;cursor:pointer;position:relative;
+    transition:color 120ms ease-out,border-color 120ms ease-out}
+  #dock>.fgrp button:hover{color:var(--text);background:transparent}
+  #dock>.fgrp button.on{color:var(--accent);border-bottom-color:var(--accent);background:transparent}
+  #dock>.fgrp button:focus-visible{outline:2px solid var(--accent);outline-offset:-4px;border-radius:6px}
+  #dock>.fgrp svg{width:15px;height:15px}
+  #dock>.fgrp .cnt,#dock>.fgrp .badge{display:none!important}
+  #dock>.fgrp .mb{min-width:18px;height:18px;padding:0 6px;box-sizing:border-box;border-radius:9px;background:var(--accent);color:#fff;
+    font:700 11px/18px system-ui,-apple-system,sans-serif;font-style:normal;text-align:center;font-variant-numeric:tabular-nums}
+  #dock>.fgrp .mb.bad{background:var(--err)}
+  #dock>.fgrp .mb[hidden]{display:none}
+  .dpanes>.card{box-shadow:none!important;border:0!important;border-radius:0!important;background:transparent!important}
+  /* tiêu đề panel trùng với tab → ẩn chữ, giữ các ô / nút trong hàng tiêu đề */
+  .logp .hd{font-size:0!important;min-height:0}
+  .logp .hd>*{font-size:13px}
+  #logp .hd{position:absolute;right:8px;top:6px;border:0!important;padding:0!important;background:none!important;z-index:1}
+  #logp{position:relative}
+  .dpanes{flex:1;min-height:0}
+  .logp .hd{padding:12px 14px}
+  /* pipeline: tiêu đề lượt 1 hàng, mỗi repo 1 hàng như desktop */
+  #pipesp .hd>span[style*="flex:1"]{flex-basis:auto!important;flex:1!important;height:auto}
+  #pipeFor{flex-basis:100%}
+  #pipeSum{display:none}
+  #pipeRef{flex:0 1 220px;height:32px!important}
+  #pipeImport,#pipeRun{flex:none}
+  .pgh{flex-wrap:nowrap;padding:9px 14px}
+  .pgh .tt{flex:0 1 auto}
+  .pgh .tm{margin-left:0}
+  .pgh .st{flex:none;max-width:none}
+  .pr{grid-template-columns:minmax(0,1fr) auto 56px auto;grid-template-areas:none;gap:10px;padding:8px 14px;font-size:13px;align-items:center}
+  .pr .nm,.pr>.st,.pr>.mr.pipe,.pr .el,.pr .pa{grid-area:auto}
+  .pr .el{text-align:right}
+  .pr .pa{justify-content:flex-end;gap:2px}
+  .pr .pa .icon{width:28px!important;height:28px!important}
+  .rrbar{padding:8px 14px}
+  /* tấm job CI: popup góc phải dưới */
+  #ciPop{left:auto!important;right:24px!important;bottom:24px!important;width:440px!important;max-height:min(70vh,640px)!important}
+  #ciPop::before{display:none!important}
+  #ciPop{border-radius:14px!important;padding-top:10px!important;box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(16,24,40,.18)!important}
+  .toast{bottom:24px}
+  .logp pre{font-size:12px;padding:12px 14px}
+  #mrText{font-size:12.5px;padding:12px 14px}
+}
+@media (min-width:900px) and (pointer:fine){html{overscroll-behavior:none}}
+/* chung: nhãn "Workspace" trong ⚙ là chữ thường, không phải mã */
+.conn .ws-head .lbl{font-family:inherit;font-size:12.5px;font-weight:600;line-height:1;background:none;padding:0;color:var(--muted)}
+/* màn trống của Pipeline: canh giữa, dễ đọc */
+#pipeBody:has(> .pempty){display:grid;place-items:center;min-height:200px}
+.pempty{text-align:center;color:var(--faint);line-height:1.6;padding:32px 24px;max-width:380px}
+.pempty b{color:var(--muted)}
+.mver-web{display:none}
+@media (min-width:900px){.mver-web{display:inline}.mver-phone{display:none}}
