@@ -43,13 +43,38 @@ public sealed partial class AppHost
 
     private GerritClient ProxyGerrit(Workspace ws) => AutoGerrit(ws, AutoOf(ws.Id));
 
+    /// <summary>
+    /// Workspace GitLab cho Proxy: đã chọn ở ⚡ Auto → GitLab thì dùng (không cần branch đích của Auto – mỗi proxy có branch đích riêng);
+    /// chưa chọn thì tự tìm workspace GitLab (đã mở tab 1 lần) có đúng 1 repo ứng với repo Gerrit. 0 hoặc nhiều workspace khớp thì báo, không đoán.
+    /// </summary>
+    private (Workspace Ws, GitLabClient Gl, List<CachedProject> Projects, CachedProject Project) ProxyGitLab(Workspace ws, string project)
+    {
+        var a = AutoOf(ws.Id);
+        if (ws.Auto?.GitLabWs is { Length: > 0 } id)
+        {
+            var gws = _cfg.Workspaces.FirstOrDefault(w => w.Id == id && w.Kind == "gitlab")
+                      ?? throw new GitLabException("Workspace GitLab đã chọn ở ⚡ Auto → GitLab không còn – chọn lại.");
+            var g = GitLabOf(gws, a);
+            var cp = MapProject(g.Projects, project) ?? throw new GitLabException($"Không thấy repo GitLab ứng với {project} trong '{gws.Name}'.");
+            return (g.Ws, g.Gl, g.Projects, cp);
+        }
+        var gitlabs = _cfg.Workspaces.Where(w => w.Kind == "gitlab").ToList();
+        if (gitlabs.Count == 0) throw new GitLabException("Chưa có workspace GitLab – thêm tab GitLab trước.");
+        var hits = gitlabs.Select(w => (W: w, P: WsCache.Load(w.Id)?.Projects)).Where(x => x.P != null)
+                          .Select(x => (x.W, x.P, Cp: MapProject(x.P!, project))).Where(x => x.Cp != null).ToList();
+        if (hits.Count == 1) { var g = GitLabOf(hits[0].W, a); return (g.Ws, g.Gl, g.Projects, hits[0].Cp!); }
+        if (hits.Count > 1)
+            throw new GitLabException($"Repo {project} có ở nhiều workspace GitLab ({string.Join(", ", hits.Select(x => x.W.Name))}) – chọn 1 ở ⚡ Auto → GitLab.");
+        throw new GitLabException($"Không thấy repo GitLab ứng với {project} – mở tab GitLab chứa repo này 1 lần để app tải danh sách repo.");
+    }
+
     private readonly Dictionary<string, (DateTime At, List<string> Files, string Ref)> _repoFiles = new();
 
     /// <summary>Mọi file của repo (bên GitLab, bản sync của Gerrit) ở branch proxy, không có thì branch đích. Nhớ 5 phút.</summary>
     private async Task<(List<string> Files, string Ref)> RepoFilesAsync(Workspace ws, ProxyProfile p, CancellationToken ct)
     {
-        var g = AutoGitLab(ws, AutoOf(ws.Id)) ?? throw new GitLabException("Chọn workspace GitLab + branch đích ở ⚡ Auto → GitLab trước.");
-        var cp = MapProject(g.Projects, p.Project) ?? throw new GitLabException($"Không thấy repo GitLab ứng với {p.Project} trong '{g.Ws.Name}'.");
+        var g = ProxyGitLab(ws, p.Project);
+        var cp = g.Project;
         foreach (var r in new[] { p.Branch, p.Target }.Where(x => x.Length > 0).Distinct())
         {
             var k = $"{cp.Id}|{r}";
@@ -188,8 +213,8 @@ public sealed partial class AppHost
             }
 
             // 3. Chờ sync sang GitLab
-            var g = AutoGitLab(ws, AutoOf(ws.Id)) ?? throw new GitLabException("Auto của tab này chưa chọn workspace GitLab + branch đích (⚡ Auto → GitLab).");
-            var cp = MapProject(g.Projects, p.Project) ?? throw new GitLabException($"Không có repo nào trong '{g.Ws.Name}' ứng với '{p.Project}'.");
+            var g = ProxyGitLab(ws, p.Project);
+            var cp = g.Project;
             var gp = ToGl(cp);
             if (step == 2)
             {
@@ -262,8 +287,8 @@ public sealed partial class AppHost
         var refs = new[] { Str(m, "branch"), Str(m, "target") }.Where(x => x.Length > 0).Distinct().ToList();
         try
         {
-            var g = AutoGitLab(_ws, AutoOf(_ws.Id)) ?? throw new GitLabException("Chọn workspace GitLab + branch đích ở tab GitLab trước.");
-            var cp = MapProject(g.Projects, project) ?? throw new GitLabException($"Không thấy repo GitLab ứng với {project}.");
+            var g = ProxyGitLab(_ws, project);
+            var cp = g.Project;
             List<string>? files = null;
             string? used = null;
             foreach (var r in refs)

@@ -636,6 +636,12 @@ public sealed partial class AppHost
         if (string.IsNullOrEmpty(f.GitLabWs) || string.IsNullOrEmpty(f.GitLabTarget)) return null;
         var ws = _cfg.Workspaces.FirstOrDefault(w => w.Id == f.GitLabWs && w.Kind == "gitlab")
                  ?? throw new GitLabException("Workspace GitLab đã chọn cho Auto không còn – mở ⚙ chọn lại.");
+        return GitLabOf(ws, a);
+    }
+
+    /// <summary>Client + danh sách repo (cache) của 1 workspace GitLab; client giữ trong AutoState để dùng lại.</summary>
+    private (Workspace Ws, GitLabClient Gl, List<CachedProject> Projects) GitLabOf(Workspace ws, AutoState a)
+    {
         var token = AppConfig.GetToken(ws) ?? throw new GitLabException($"Workspace '{ws.Name}' chưa có token.");
         if (!ProjectRef.TryParse(ws.Sources.FirstOrDefault(), out var r, out var err)) throw new GitLabException(err);
         var key = $"{r!.BaseUrl}|{token}|{ws.IgnoreSsl}";

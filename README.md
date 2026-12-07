@@ -61,9 +61,10 @@ Vào tab **Actions** (artifact của mỗi lần build) hoặc **Releases** (khi
 | File | Máy |
 |---|---|
 | `GitLabMR-win-Setup.exe` | **Windows 10/11 x64 – nên dùng.** Cài vào `%LOCALAPPDATA%\GitLabMR` (không cần admin), tạo shortcut Start Menu + Desktop, tự cập nhật, tự cài WebView2 nếu thiếu. Gỡ trong *Settings → Apps* |
-| `GitLabMR-win-Portable.zip` | Windows, không cần cài: giải nén chạy `GitLabMR.exe` (vẫn tự cập nhật) |
-| `GitLabMR-osx-arm64.zip` | Mac Apple Silicon (M1/M2/M3…) |
-| `GitLabMR-osx-x64.zip` | Mac Intel |
+| `GitLabMR-osx-arm64.dmg` | **Mac Apple Silicon (M1/M2/M3…).** Mở file, kéo `GitLabMR.app` vào *Applications*, tự cập nhật. Chưa ký Apple: lần đầu chuột phải → *Open* (hoặc `xattr -cr /Applications/GitLabMR.app`) |
+| `GitLabMR-osx-arm64.zip` | Mac, bản zip cũ (máy đã cài bằng zip tự cập nhật qua file này) |
+
+Các file `releases.*.json` + `*.nupkg` là feed tự cập nhật, không cần tải.
 
 ### Điện thoại (iPhone / Android) – miễn phí, không cần cài từ store
 

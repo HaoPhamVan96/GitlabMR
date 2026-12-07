@@ -85,5 +85,25 @@ if [[ "${PACK:-}" == "1" && "$RID" == osx-* ]]; then
   ls -la "$REL"
 fi
 
+# File .dmg (chỉ macOS): mở ra kéo GitLabMR.app vào Applications.
+# Có PACK=1 thì lấy .app trong gói Portable của Velopack (đã gắn bộ tự cập nhật), không thì lấy .app thường.
+if [[ "$RID" == osx-* ]] && command -v hdiutil >/dev/null 2>&1; then
+  DMG="$ROOT/publish/GitLabMR-$RID.dmg"
+  STAGE="$OUT/dmg"
+  rm -rf "$DMG" "$STAGE"
+  mkdir -p "$STAGE"
+  PORTABLE="$(ls "$ROOT/publish/velopack-$RID/"*-Portable.zip 2>/dev/null | head -n 1 || true)"
+  if [[ "${PACK:-}" == "1" && -n "$PORTABLE" ]]; then
+    ditto -x -k "$PORTABLE" "$STAGE"
+  else
+    ditto "$OUT/GitLabMR.app" "$STAGE/GitLabMR.app"
+  fi
+  ls -d "$STAGE"/*.app >/dev/null
+  ln -s /Applications "$STAGE/Applications"
+  hdiutil create -volname "GitLab MR" -srcfolder "$STAGE" -ov -format UDZO -fs HFS+ "$DMG"
+  rm -rf "$STAGE"
+  echo "Dmg -> $DMG"
+fi
+
 echo "OK -> $OUT"
 echo "Zip -> $ZIP"
