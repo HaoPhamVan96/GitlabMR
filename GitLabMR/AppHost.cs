@@ -171,6 +171,7 @@ public sealed partial class AppHost
                     StartAllAuto();
                     StartPipeLoop();
                     StartBranchWatch();
+                    StartVersionWatch();
                     SendProxyProfiles();
                     SendSched(true);
                     StartSchedLoop();
@@ -213,6 +214,9 @@ public sealed partial class AppHost
                     break;
                 case "proxyPush":
                     ProxyPush(m);
+                    break;
+                case "webLogin":
+                    _ = WebLoginUiAsync(Str(m, "ref"));
                     break;
                 case "pipeRun":
                     PipeRun(m);

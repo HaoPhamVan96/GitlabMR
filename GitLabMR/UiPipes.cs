@@ -47,6 +47,13 @@ public sealed partial class AppHost
         public DateTime? Checked { get; set; }
         /// <summary>Đã báo "pipeline xong" cho dòng này (theo branch trong cấu hình PipeNotify).</summary>
         public bool Notified { get; set; }
+        /// <summary>IID pipeline (#số trên GitLab).</summary>
+        public long? Num { get; set; }
+        /// <summary>Kiểm tra version trên site (VersionSites): null = không áp dụng, wait / late / ok / newer / login / gone.</summary>
+        public string? VerState { get; set; }
+        /// <summary>IID đang chạy trên site (đọc từ API version).</summary>
+        public long? VerNow { get; set; }
+        public DateTime? VerSince { get; set; }
     }
 
     private const int MaxRounds = 12;
@@ -112,6 +119,7 @@ public sealed partial class AppHost
                 {
                     id = i.ProjectId, path = i.Path, kind = i.Kind, mrUrl = i.MrUrl, status = i.Status, url = i.Url, text = i.Text,
                     pid = i.Pid, @ref = i.Ref, started = i.Started, duration = i.Duration, final = i.Final, done = i.Done, jobs = i.Jobs,
+                    num = i.Num, ver = i.VerState, verNow = i.VerNow,
                 }).ToList(),
             }).ToList();
         Send(new { type = "pipeRounds", wsId, rounds });
@@ -222,7 +230,7 @@ public sealed partial class AppHost
                 else
                 {
                     var pl = await gl.CreatePipelineAsync(it.ProjectId, it.Ref!, _life.Token);
-                    lock (_rounds) { it.Pid = pl.Id; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"#{pl.Num} · {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
+                    lock (_rounds) { it.Pid = pl.Id; it.Num = pl.Num; it.Status = pl.Status; it.Url = pl.WebUrl; it.Text = $"#{pl.Num} · {pl.Ref}"; it.Since = DateTime.Now; it.Jobs = null; }
                     Log($"[{it.Path}] Pipeline #{pl.Num} trên {it.Ref} {pl.WebUrl}", LogKind.Success);
                 }
             }
@@ -462,7 +470,7 @@ public sealed partial class AppHost
                 lock (_rounds)
                 {
                     var eff = EffectiveStatus(pl.Status, jobs);
-                    it.Pid = pl.Id; it.Status = eff; it.Url = pl.WebUrl; it.Jobs = jobs;
+                    it.Pid = pl.Id; it.Num = pl.Num; it.Status = eff; it.Url = pl.WebUrl; it.Jobs = jobs;
                     it.Text = $"#{pl.Num} · {pl.Ref}" + (pl.CreatedAt is { } c ? $" · {c.ToLocalTime():dd/MM HH:mm}" : "");
                     it.Started = pl.StartedAt ?? pl.CreatedAt;
                     it.Duration = pl.Duration ?? (pl.FinishedAt is { } fin && it.Started is { } s0 ? (fin - s0).TotalSeconds : null);
@@ -717,7 +725,7 @@ public sealed partial class AppHost
                     {
                         Title = $"Watch · {x.b}",
                         Group = $"watch|{x.b}",
-                        Items = new() { new PipeItem { ProjectId = x.p.Id, Path = x.p.Path, Kind = "run", Pid = pl.Id, Ref = x.b, Status = pl.Status, Url = pl.WebUrl, Text = $"#{pl.Num} · {x.b}", Started = pl.StartedAt ?? pl.CreatedAt } },
+                        Items = new() { new PipeItem { ProjectId = x.p.Id, Path = x.p.Path, Kind = "run", Pid = pl.Id, Num = pl.Num, Ref = x.b, Status = pl.Status, Url = pl.WebUrl, Text = $"#{pl.Num} · {x.b}", Started = pl.StartedAt ?? pl.CreatedAt } },
                     });
                     Log($"[Pipeline] {x.p.Path}: pipeline #{pl.Num} mới trên {x.b} ({pl.Status}) – đã thêm vào panel.", LogKind.Info);
                 }
@@ -789,6 +797,8 @@ public sealed partial class AppHost
 
         var effSt = EffectiveStatus(pl.Status, jobs);
         if (effSt != pl.Status) final = true;
+        if (it.Pid != pl.Id) { it.VerState = null; it.VerNow = null; it.VerSince = null; }   // pipeline khác (chạy lại): kiểm tra version lại từ đầu
+        it.Num = pl.Num;
         it.Pid = pl.Id; it.Status = effSt; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
         it.Checked = DateTime.Now;
         if (final && pl.Status == "failed") it.FailSince ??= DateTime.Now; else it.FailSince = null;

@@ -325,6 +325,11 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 140px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
 .pr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pr .nm .ns{color:var(--faint)}
 .pr .tx{color:var(--muted);font-size:11.5px;margin-left:6px}
+.pr .vt{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;height:18px;border-radius:9px;font-size:11px;font-weight:600;background:var(--chip,rgba(127,127,127,.14));color:var(--muted);border:0;vertical-align:1px;white-space:nowrap}
+.pr .vt.ok{background:rgba(31,157,85,.14);color:#1f9d55}
+.pr .vt.bad{background:rgba(220,53,69,.14);color:#dc3545}
+.pr button.vt.login{cursor:pointer;background:rgba(224,161,6,.18);color:#b07d00;font-family:inherit}
+.pr button.vt.login:hover{filter:brightness(.95)}
 .pr .el{color:var(--muted);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
 .pr .pa{display:flex;gap:2px;justify-content:flex-end} .pr .pa .icon{width:24px;height:24px} .pr .st{max-width:none}
 .pempty{color:var(--faint);text-align:center;padding:30px 10px}
@@ -1513,9 +1518,22 @@ function renderPipes() {
           (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '');
         const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>creating…</span></span>` : pipeChip(it, key);
         return `<div class="pr${it.status === 'failed' ? ' bad' : ''}"><span class="nm" title="${esc(it.path)} · ${esc(it.text)}"><span class="ns">${esc(it.path.slice(0, i + 1))}</span>${esc(it.path.slice(i + 1))}` +
-          `<span class="tx">${esc(it.text)}</span></span>${chip}<span class="el" ${!it.final && !it.done && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
+          `<span class="tx">${esc(it.text)}</span>${verTag(it)}</span>${chip}<span class="el" ${!it.final && !it.done && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;
       }).join('') + '</div>';
   }).join('');
+}
+/* Bản đã lên site chưa (VersionSites, vd uat → px-uat): so IID trong API version với IID pipeline */
+function verTag(it) {
+  const ref = esc(it.ref || ''), now = it.verNow ? ` · đang #${it.verNow}` : '';
+  switch (it.ver) {
+    case 'wait': return `<span class="vt" title="Đang chờ site chạy bản #${it.num}">⏳ chờ lên ${ref}${now}</span>`;
+    case 'late': return `<span class="vt bad" title="Quá 15 phút site vẫn chưa chạy bản #${it.num} – xem Argo / pod">⚠ chưa lên ${ref}${now}</span>`;
+    case 'gone': return `<span class="vt bad" title="Quá 60 phút vẫn chưa lên – đã thôi theo dõi">✗ không lên ${ref}${now}</span>`;
+    case 'ok': return `<span class="vt ok" title="Site đang chạy đúng bản #${it.num}">✓ đã lên ${ref}</span>`;
+    case 'newer': return `<span class="vt ok" title="Site đã chạy bản mới hơn #${it.num}">✓ đã lên ${ref}${now}</span>`;
+    case 'login': return `<button class="vt login" data-act="webLogin" data-ref="${ref}" title="Site cần đăng nhập để đọc version – mở cửa sổ Edge / Chrome để đăng nhập 1 lần">🔑 Đăng nhập để kiểm tra ${ref}</button>`;
+    default: return '';
+  }
 }
 function rrBar(r) {
   const stages = rrStages(r);
@@ -2532,6 +2550,8 @@ $('#pipeBody').addEventListener('click', e => {
   if (chip) { const id = chip.closest('.rrbar').dataset.r, c = (S.rr[id] ||= {}); c.stage = c.stage === chip.dataset.stage ? '' : chip.dataset.stage; return renderPipes(); }
   const go = e.target.closest('.rr-go');
   if (go) return rrAsk(go.closest('.rrbar').dataset.r);
+  const wl = e.target.closest('[data-act="webLogin"]');
+  if (wl) { e.preventDefault(); e.stopPropagation(); return send('webLogin', { ref: wl.dataset.ref }); }
   const rf = e.target.closest('[data-act="refresh"],[data-act="refreshRound"]');
   if (rf) { e.preventDefault(); e.stopPropagation(); return send('pipeRefresh', rf.dataset.act === 'refresh' ? { scope: 'item', round: rf.dataset.r, id: +rf.dataset.id } : { scope: 'round', round: rf.dataset.r }); }
   const rfOne = e.target.closest('[data-act="retryFailed"]');

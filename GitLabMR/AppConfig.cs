@@ -149,6 +149,16 @@ public sealed class AppConfig
     public string PipeNotify { get; set; } = "prod";
     /// <summary>Khung giờ quét pipeline của PipeNotify, dạng "19:30-23:30" (qua nửa đêm được). Trống = quét cả ngày.</summary>
     public string PipeNotifyWindow { get; set; } = "";
+    /// <summary>
+    /// Kiểm tra bản đã lên môi trường (khỏi xem Argo): pipeline của branch pass thì gọi API version của site, số giữa "0.0.&lt;IID&gt;+…"
+    /// = IID pipeline là đã lên. Mỗi dòng "branch = https://site". Rỗng = tắt.
+    /// </summary>
+    public string VersionSites { get; set; } = "uat = https://px-uat.fpt.com";
+    /// <summary>Repo (tên cuối, vd core-pr) = endpoint dưới /api/ (vd pr-version). Mỗi dòng 1 repo.</summary>
+    public string VersionMap { get; set; } =
+        "hrdx-fe = _version\ncore-pr = pr-version\ncore-hr = hrm-version\ntimesheet = ts-version\ninsurance = ins-version\nreporting = report-version\ncommon = com-version";
+    /// <summary>Cookie phiên đăng nhập web theo host (đã mã hoá như token), do WebLogin lấy.</summary>
+    public Dictionary<string, string> WebCookies { get; set; } = new();
     public string TitleTemplate { get; set; } = "Merge branch '{source}' into '{target}'";
 
     /// <summary>Ẩn project có đường dẫn chứa một trong các chuỗi này khi lấy cả group (không phân biệt hoa thường).</summary>

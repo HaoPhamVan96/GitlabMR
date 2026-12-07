@@ -54,6 +54,13 @@ Chạy trên **Windows** và **macOS** (.NET 8 + [Photino](https://www.tryphotin
   (nếu còn cửa sổ GitLab MR khác đang mở thì đợi lần đóng sau, không đóng ngang cửa sổ đang chạy).
   macOS / exe chạy trực tiếp: chỉ báo có bản mới, bấm để mở trang tải. Bấm logo để kiểm tra ngay.
 
+## Bản đã lên UAT chưa (khỏi vào Argo / PAM)
+
+Pipeline `uat` pass (trong panel Pipeline: merge từ app, **Old pipeline**, hoặc tự theo dõi branch `uat` của repo ★ ở ô *Báo pipeline xong*) thì app gọi API version của px-uat
+(`/api/pr-version`, `/api/hrm-version`, `/api/_version`…), so số IID trong `0.0.<IID>+uat.<ngày>` với `#` pipeline: khớp = pod mới đã lên.
+Dòng pipeline hiện ⏳ chờ lên / ✓ đã lên / ⚠ chưa lên sau 15 phút / ✗ không lên sau 60 phút. Đã lên / chưa lên đều báo toast + Zalo của Auto. Lần đầu cần đăng nhập Microsoft: bấm 🔑 ở dòng pipeline,
+app mở cửa sổ Edge / Chrome riêng (thường tự đăng nhập bằng tài khoản Windows), lấy phiên rồi tự đóng. Cấu hình trong `config.json`: `VersionSites`, `VersionMap`.
+
 ## Tải bản build
 
 Vào tab **Actions** (artifact của mỗi lần build) hoặc **Releases** (khi push tag `v*`):
