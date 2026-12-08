@@ -82,6 +82,7 @@ public sealed partial class AppHost
     {
         var host = new Uri(site).Host;
         var probe = VerMap().Values.FirstOrDefault() ?? "_version";
+        WebLogin.Prefer = _cfg.WebBrowser ?? "";
         var cookie = await WebLogin.LoginAsync(site + "/", headless,
             async c => { try { return await VerGetAsync(site, probe, c, _life.Token) != null; } catch { return false; } },
             t => Log("[Version] " + t, LogKind.Warn), _life.Token);

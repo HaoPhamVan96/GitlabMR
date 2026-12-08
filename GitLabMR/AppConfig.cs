@@ -159,6 +159,8 @@ public sealed class AppConfig
         "hrdx-fe = _version\ncore-pr = pr-version\ncore-hr = hrm-version\ntimesheet = ts-version\ninsurance = ins-version\nreporting = report-version\ncommon = com-version";
     /// <summary>Cookie phiên đăng nhập web theo host (đã mã hoá như token), do WebLogin lấy.</summary>
     public Dictionary<string, string> WebCookies { get; set; } = new();
+    /// <summary>Trình duyệt để đăng nhập web: "" / "edge" (Edge trước – tự đăng nhập bằng tài khoản Windows) hoặc "chrome".</summary>
+    public string WebBrowser { get; set; } = "";
     public string TitleTemplate { get; set; } = "Merge branch '{source}' into '{target}'";
 
     /// <summary>Ẩn project có đường dẫn chứa một trong các chuỗi này khi lấy cả group (không phân biệt hoa thường).</summary>

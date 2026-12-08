@@ -17,7 +17,12 @@ public static class WebLogin
 {
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    public static string ProfileDir => Path.Combine(Platform.AppData, "GitLabMR", "weblogin");
+    /// <summary>Trình duyệt ưu tiên: "" / "edge" = Edge trước (tự đăng nhập bằng tài khoản Windows), "chrome" = Chrome trước.</summary>
+    public static string Prefer { get; set; } = "";
+    private static string? _exe;
+    private static bool IsChrome(string exe) => exe.Contains("Chrome", StringComparison.OrdinalIgnoreCase);
+    /// <summary>Profile riêng của app (không đụng profile hằng ngày); Chrome và Edge mỗi cái 1 thư mục.</summary>
+    public static string ProfileDir => Path.Combine(Platform.AppData, "GitLabMR", _exe != null && IsChrome(_exe) ? "weblogin-chrome" : "weblogin");
 
     public static string? FindBrowser()
     {
@@ -40,7 +45,10 @@ public static class WebLogin
                 list.Add(Path.Combine(apps, "Google Chrome.app", "Contents", "MacOS", "Google Chrome"));
             }
         }
-        return list.FirstOrDefault(File.Exists);
+        var found = list.Where(File.Exists).ToList();
+        return Prefer.Equals("chrome", StringComparison.OrdinalIgnoreCase)
+            ? found.FirstOrDefault(IsChrome) ?? found.FirstOrDefault()
+            : found.FirstOrDefault(x => !IsChrome(x)) ?? found.FirstOrDefault();
     }
 
     /// <summary>
@@ -49,14 +57,18 @@ public static class WebLogin
     /// </summary>
     public static async Task<string?> LoginAsync(string baseUrl, bool headless, Func<string, Task<bool>> test, Action<string>? log, CancellationToken ct)
     {
-        var exe = FindBrowser() ?? throw new InvalidOperationException("Không thấy Microsoft Edge / Google Chrome trên máy – cần 1 trong 2 để đăng nhập.");
         if (!await Gate.WaitAsync(headless ? TimeSpan.Zero : TimeSpan.FromSeconds(1), ct))
             throw new InvalidOperationException("Đang mở cửa sổ đăng nhập rồi.");
+        string exe;
+        try { exe = _exe = FindBrowser() ?? throw new InvalidOperationException("Không thấy Microsoft Edge / Google Chrome trên máy – cần 1 trong 2 để đăng nhập."); }
+        catch { Gate.Release(); throw; }
         Process? proc = null;
         try
         {
             Directory.CreateDirectory(ProfileDir);
             var portFile = Path.Combine(ProfileDir, "DevToolsActivePort");
+            // Lần trước bị bỏ dở (app tắt / cập nhật giữa chừng): trình duyệt cũ còn giữ profile thì lần mở mới thoát ngay → đóng nó trước
+            await CloseStaleAsync(portFile, ct);
             try { File.Delete(portFile); } catch { }
             var psi = new ProcessStartInfo(exe) { UseShellExecute = false };
             foreach (var a in new[]
@@ -115,6 +127,67 @@ public static class WebLogin
             proc?.Dispose();
             Gate.Release();
         }
+    }
+
+    /// <summary>Đóng trình duyệt cũ còn chạy với profile đăng nhập (chỉ tiến trình dùng đúng thư mục ProfileDir).</summary>
+    private static async Task CloseStaleAsync(string portFile, CancellationToken ct)
+    {
+        if (!InUse()) return;
+        // Còn cổng debug: xin đóng nhẹ nhàng qua CDP
+        try
+        {
+            if (File.Exists(portFile) && int.TryParse(File.ReadLines(portFile).FirstOrDefault(), out var port) && port > 0)
+            {
+                using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+                var ver = JsonNode.Parse(await http.GetStringAsync($"http://127.0.0.1:{port}/json/version", ct));
+                if ((string?)ver?["webSocketDebuggerUrl"] is { } u)
+                {
+                    using var ws = new ClientWebSocket();
+                    await ws.ConnectAsync(new Uri(u), ct);
+                    try { await CallAsync(ws, 1, "Browser.close", ct); } catch { }
+                }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        for (var i = 0; i < 20 && InUse(); i++) await Task.Delay(250, ct);
+        if (!InUse()) return;
+        // Không đóng được: dừng hẳn các tiến trình trình duyệt có --user-data-dir là thư mục này
+        try
+        {
+            ProcessStartInfo psi;
+            if (OperatingSystem.IsWindows())
+            {
+                var dir = ProfileDir.Replace("'", "''");
+                psi = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true };
+                foreach (var a in new[] { "-NoProfile", "-NonInteractive", "-Command",
+                    $"Get-CimInstance Win32_Process -Filter \"Name='msedge.exe' OR Name='chrome.exe'\" | Where-Object {{ ($_.CommandLine + ' ') -like '*{dir}[\" ]*' }} | ForEach-Object {{ Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }}" })
+                    psi.ArgumentList.Add(a);
+            }
+            else
+            {
+                psi = new ProcessStartInfo("/usr/bin/pkill") { UseShellExecute = false };
+                psi.ArgumentList.Add("-f"); psi.ArgumentList.Add("--user-data-dir=" + ProfileDir);
+            }
+            using var p = Process.Start(psi);
+            if (p != null) await p.WaitForExitAsync(ct);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException) { }
+        for (var i = 0; i < 20 && InUse(); i++) await Task.Delay(250, ct);
+        if (!OperatingSystem.IsWindows()) try { File.Delete(Path.Combine(ProfileDir, "SingletonLock")); } catch { }
+    }
+
+    /// <summary>Profile đang bị 1 trình duyệt giữ? Windows: file "lockfile" bị khoá; macOS / Linux: còn "SingletonLock".</summary>
+    private static bool InUse()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            var lf = Path.Combine(ProfileDir, "lockfile");
+            if (!File.Exists(lf)) return false;
+            try { using var f = new FileStream(lf, FileMode.Open, FileAccess.ReadWrite, FileShare.None); return false; }
+            catch (IOException) { return true; }
+            catch { return false; }
+        }
+        return new FileInfo(Path.Combine(ProfileDir, "SingletonLock")).LinkTarget != null || File.Exists(Path.Combine(ProfileDir, "SingletonLock"));
     }
 
     private static async Task<JsonNode?> CallAsync(ClientWebSocket ws, int id, string method, CancellationToken ct)

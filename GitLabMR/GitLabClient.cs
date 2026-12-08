@@ -172,6 +172,8 @@ public sealed class GlJob
     public string Stage { get; set; } = "";
     public string Status { get; set; } = "";
     public double? Duration { get; set; }
+    public DateTime? StartedAt { get; set; }
+    public DateTime? FinishedAt { get; set; }
     public bool AllowFailure { get; set; }
     public string WebUrl { get; set; } = "";
     /// <summary>Job trigger pipeline con (lấy từ /bridges): id nằm ở bảng khác, không retry / play bằng API job.</summary>
