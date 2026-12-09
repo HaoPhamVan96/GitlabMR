@@ -60,10 +60,13 @@ public sealed partial class AppHost
     /// <summary>Pipeline fail: kiểm tra lại mỗi phút trong 1 giờ đầu (bạn retry job trên web thì panel tự thấy đang chạy lại).</summary>
     private static readonly TimeSpan FailWatch = TimeSpan.FromHours(1), FailEvery = TimeSpan.FromSeconds(60);
     private static readonly TimeSpan UiPipeEvery = TimeSpan.FromSeconds(5), UiPipeMax = TimeSpan.FromHours(3);
-    /// <summary>GitLab có lúc kẹt pipeline ở "canceling" dù mọi job đã dừng: coi như "canceled" để hết đếm giờ / quay.</summary>
+    /// <summary>
+    /// GitLab có lúc kẹt pipeline ở "canceling" dù không còn job nào chạy: coi như "canceled" để hết đếm giờ / quay.
+    /// Job cũng có thể kẹt "canceling" (runner không xác nhận huỷ, vd coverity) – tính là đã dừng; chỉ job còn running / pending thật mới giữ.
+    /// </summary>
     private static string EffectiveStatus(string status, List<JsonObject>? jobs) =>
         status == "canceling" && jobs is { Count: > 0 }
-        && jobs.All(j => (string?)j["st"] is "success" or "failed" or "canceled" or "skipped" or "manual")
+        && jobs.All(j => (string?)j["st"] is not ("running" or "pending" or "preparing" or "waiting_for_resource" or "waiting_for_callback"))
             ? "canceled" : status;
 
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
