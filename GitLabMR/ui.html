@@ -1400,6 +1400,13 @@ function runReview(load) {
   $('#modal').hidden = false; $('#mYes').focus();
   $('#mYes').onclick = () => { $('#modal').hidden = true; send('submitChanges', { keys: cs.map(c => c.key) }); };
 }
+/* Lượt chạy mới (Kiểm tra / Tạo MR / Tạo branch): xoá kết quả phiên trước của mọi dòng, kể cả repo không tick lần này */
+function clearRun() {
+  for (const k of Object.keys(S.st)) delete S.st[k];   // giữ nguyên object (S.stCache của workspace trỏ cùng chỗ)
+  for (const k of Object.keys(S.pipe)) delete S.pipe[k];
+  $('#sum').innerHTML = ''; $('#pickReady').hidden = true;
+  render(); updateMr();
+}
 function run(dryRun) {
   if (S.busy) return;
   if (!S.connected) return toast('Kết nối trước đã', true);
@@ -1415,7 +1422,7 @@ function run(dryRun) {
   const payload = { ...o, dryRun, ids: list.map(p => p.id) };
   S.pair = br ? `branch ${b} (từ ${a})` : `${a} → ${b}`;
   $('#pop').hidden = true; $('#btnOpts').classList.remove('on');
-  if (dryRun) return send('run', payload);
+  if (dryRun) { clearRun(); return send('run', payload); }
   $('#mTitle').textContent = br ? `Tạo branch cho ${list.length} project?`
     : `${o.merge ? 'Tạo MR và merge' : 'Tạo MR'} cho ${list.length} project?`;
   $('#mPair').textContent = br ? `${b}   (tách từ ${a})` : `${a}  →  ${b}`;
@@ -1423,7 +1430,7 @@ function run(dryRun) {
   $('#mWarn').hidden = br || !(o.merge && o.removeSource);
   $('#mYes').textContent = br ? 'Tạo branch' : o.merge ? 'Tạo & merge' : 'Tạo MR';
   $('#modal').hidden = false; $('#mYes').focus();
-  $('#mYes').onclick = () => { $('#modal').hidden = true; send('run', payload); };
+  $('#mYes').onclick = () => { $('#modal').hidden = true; clearRun(); send('run', payload); };
   $('#mCopy').onclick = async () => {
     const text = list.map(p => p.ns + p.name).join('\n');
     try { await navigator.clipboard.writeText(text); toast(`Đã chép ${list.length} repo`); }
