@@ -90,7 +90,9 @@ public sealed partial class AppHost
             // App tắt giữa lúc đang tạo pipeline: không biết đã tạo chưa
             foreach (var it in list.SelectMany(r => r.Items).Where(i => i.Status is "creating" or "finding"))
             { it.Text = "App closed mid-way – retry"; it.Status = "error"; it.Final = true; }
-            return _rounds[wsId] = list;
+            _rounds[wsId] = list;
+            DedupeRounds(wsId);   // file của bản cũ có thể còn lượt trùng pipeline
+            return list;
         }
     }
 
@@ -151,6 +153,57 @@ public sealed partial class AppHost
         SendPipes(ws.Id);
         StartPipeLoop();
         WakePipes(); // vòng theo dõi đang ngủ (không có pipeline nào chạy): gọi dậy ngay, không đợi tới 5 phút
+    }
+
+    /// <summary>
+    /// 1 pipeline (cùng repo + cùng pipeline id = cùng #IID) chỉ nằm ở 1 lượt: lượt mới nhất giữ, lượt cũ bỏ dòng trùng,
+    /// lượt cũ hết dòng thì xoá (bấm Old pipeline nhiều lần / merge rồi nạp lại không đẻ thêm lượt giống hệt).
+    /// Giữ lại trạng thái đã báo (version, PipeNotify) của dòng cũ để không báo lại. Gọi trong lock (_rounds) hoặc tự khoá.
+    /// </summary>
+    private bool DedupeRounds(string wsId)
+    {
+        lock (_rounds)
+        {
+            var list = RoundsOf(wsId);
+            var changed = false;
+            // Lượt mới mà mọi pipeline đã nằm trong 1 lượt cũ (vd nạp lại 2/3 repo): bỏ lượt mới, giữ nguyên lượt cũ, không tách đôi
+            for (var i = 0; i < list.Count; i++)
+            {
+                var r = list[i];
+                if (r.Items.Count == 0 || r.Items.Any(x => x.Pid == null)) continue;   // còn dòng đang tìm: chưa biết
+                var keys = r.Items.Select(x => (x.ProjectId, x.Pid!.Value)).ToHashSet();
+                var older = list.Skip(i + 1).FirstOrDefault(o => keys.All(k => o.Items.Any(x => x.ProjectId == k.Item1 && x.Pid == k.Item2)));
+                if (older == null) continue;
+                foreach (var it in r.Items)
+                {
+                    var keep = older.Items.First(x => x.ProjectId == it.ProjectId && x.Pid == it.Pid);
+                    // dòng mới vừa đọc từ GitLab: lấy trạng thái mới nhất cho dòng cũ
+                    keep.Status = it.Status; keep.Url = it.Url; keep.Jobs = it.Jobs ?? keep.Jobs; if (keep.Kind == "run") keep.Text = it.Text;
+                    keep.Started = it.Started; keep.Duration = it.Duration; keep.Done = it.Done; keep.Final = it.Final; keep.Num ??= it.Num;
+                }
+                // lượt cũ lên chỗ lượt vừa bấm (đầu danh sách), không chìm xuống dưới
+                list.RemoveAt(i);
+                list.Remove(older);
+                list.Insert(i, older);
+                older.At = DateTime.Now;
+                i--;
+                changed = true;
+            }
+            var seen = new Dictionary<(long, long), PipeItem>();
+            foreach (var r in list)                       // mới nhất trước
+                foreach (var it in r.Items.ToList())
+                {
+                    if (it.Pid is not { } pid) continue;
+                    if (!seen.TryGetValue((it.ProjectId, pid), out var keep)) { seen[(it.ProjectId, pid)] = it; continue; }
+                    keep.VerState ??= it.VerState; keep.VerNow ??= it.VerNow; keep.VerSince ??= it.VerSince;
+                    keep.Notified |= it.Notified;
+                    keep.MrUrl ??= it.MrUrl; keep.Outcome ??= it.Outcome;
+                    r.Items.Remove(it);
+                    changed = true;
+                }
+            if (list.RemoveAll(r => r.Items.Count == 0) > 0) changed = true;
+            return changed;
+        }
     }
 
     private void WakePipes()
@@ -510,6 +563,7 @@ public sealed partial class AppHost
             }
             finally { gate.Release(); }
         }));
+        DedupeRounds(ws.Id);
         SavePipes(ws.Id);
         SendPipes(ws.Id);
         WakePipes();
@@ -608,6 +662,7 @@ public sealed partial class AppHost
                         }));
                     }
                     catch (OperationCanceledException) { return; }
+                    DedupeRounds(ws.Id);   // dòng MR vừa tìm ra pipeline có thể trùng pipeline đã có ở lượt khác
                     SavePipes(ws.Id);
                     SendPipes(ws.Id);
                     try { await NotifyPipeDoneAsync(ws, before); } catch (Exception ex) { Log($"[Pipeline] Không báo được: {Describe(ex)}", LogKind.Warn); }
