@@ -361,9 +361,18 @@ public sealed class GitLabClient : IBranchApi
         SendAsync<GlMergeRequest>(HttpMethod.Get, $"projects/{projectId}/merge_requests/{iid}", null, ct);
 
     /// <summary>Job + bridge (trigger) của pipeline, không lấy job đã retry.</summary>
-    public async Task<List<GlJob>> GetPipelineJobsAsync(long projectId, long pipelineId, CancellationToken ct)
+    /// <param name="retried">Nếu truyền vào: nhận thêm các lần chạy cũ đã bị retry (cùng tên, id nhỏ hơn) – để tính giờ lượt chạy lại.</param>
+    public async Task<List<GlJob>> GetPipelineJobsAsync(long projectId, long pipelineId, CancellationToken ct, List<GlJob>? retried = null)
     {
-        var jobs = await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/jobs?per_page=100", null, ct);
+        var jobs = await SendAsync<List<GlJob>>(HttpMethod.Get,
+            $"projects/{projectId}/pipelines/{pipelineId}/jobs?per_page=100" + (retried != null ? "&include_retried=true" : ""), null, ct);
+        if (retried != null)
+        {
+            // Mỗi tên job giữ lần chạy mới nhất (id lớn nhất), các lần cũ đưa sang danh sách retried
+            var latest = jobs.GroupBy(j => (j.Stage, j.Name)).Select(g => g.MaxBy(j => j.Id)!).ToHashSet();
+            retried.AddRange(jobs.Where(j => !latest.Contains(j)));
+            jobs = jobs.Where(latest.Contains).ToList();
+        }
         try
         {
             var bridges = await SendAsync<List<GlJob>>(HttpMethod.Get, $"projects/{projectId}/pipelines/{pipelineId}/bridges?per_page=100", null, ct);

@@ -469,15 +469,27 @@ public sealed partial class AppHost
     }
 
     /// <summary>
-    /// Đầu lượt chạy gần nhất của pipeline: job bắt đầu sau khi mọi job trước đó đã xong hơn 10 phút = chạy lại (retry / play
-    /// job của pipeline cũ). Không có khoảng nghỉ như vậy thì null (dùng giờ bắt đầu của pipeline).
+    /// Đầu lượt chạy gần nhất của pipeline (GitLab giữ giờ bắt đầu cũ và cộng dồn duration qua các lần retry):
+    /// - Có job đã retry: lượt hiện tại bắt đầu ở lần chạy mới sớm nhất (của job đã retry) sau khi các lần chạy cũ xong.
+    /// - Không: job bắt đầu sau khi mọi job trước đó đã xong hơn 10 phút = chạy lại / play job của pipeline cũ.
+    /// Không thấy lượt chạy lại thì null (dùng giờ bắt đầu của pipeline).
     /// </summary>
-    private static DateTime? RunStart(List<GlJob> jobs)
+    private static DateTime? RunStart(List<GlJob> jobs, List<GlJob>? retried = null)
     {
-        DateTime? start = null, lastFin = null;
+        DateTime? start = null;
+        if (retried is { Count: > 0 })
+        {
+            var names = retried.Select(j => (j.Stage, j.Name)).ToHashSet();
+            var oldFin = retried.Max(j => j.FinishedAt ?? j.StartedAt ?? DateTime.MinValue);
+            start = jobs.Where(j => names.Contains((j.Stage, j.Name)) && j.StartedAt is { } s && s >= oldFin.AddSeconds(-5))
+                .Min(j => j.StartedAt);
+            // lần chạy mới chưa bắt đầu (pending): tính từ lúc bấm retry ≈ lúc lần cũ xong
+            start ??= jobs.Any(j => names.Contains((j.Stage, j.Name)) && j.StartedAt == null) && oldFin > DateTime.MinValue ? oldFin : null;
+        }
+        DateTime? lastFin = null;
         foreach (var j in jobs.Where(j => j.StartedAt != null).OrderBy(j => j.StartedAt))
         {
-            if (lastFin is { } lf && j.StartedAt!.Value - lf > TimeSpan.FromMinutes(10)) start = j.StartedAt;
+            if (lastFin is { } lf && j.StartedAt!.Value - lf > TimeSpan.FromMinutes(10) && (start == null || j.StartedAt > start)) start = j.StartedAt;
             var fin = j.FinishedAt ?? DateTime.MaxValue;
             if (lastFin == null || fin > lastFin) lastFin = fin;
         }
@@ -538,7 +550,7 @@ public sealed partial class AppHost
                 pl = await gl.GetPipelineAsync(it.ProjectId, pl.Id, _life.Token); // đủ giờ chạy
                 List<JsonObject>? jobs = null;
                 DateTime? runStart = null;
-                try { var jl = await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, _life.Token); jobs = JobsJson(jl); runStart = RunStart(jl); }
+                try { var rt = new List<GlJob>(); var jl = await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, _life.Token, rt); jobs = JobsJson(jl); runStart = RunStart(jl, rt); }
                 catch (Exception ex) when (ex is not OperationCanceledException) { }
                 lock (_rounds)
                 {
@@ -871,9 +883,10 @@ public sealed partial class AppHost
         DateTime? runStart = null;
         try
         {
-            var list = await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, ct);
+            var rt = new List<GlJob>();
+            var list = await gl.GetPipelineJobsAsync(it.ProjectId, pl.Id, ct, rt);
             jobs = JobsJson(list);
-            runStart = RunStart(list);
+            runStart = RunStart(list, rt);
         }
         catch (Exception ex) when (ex is not OperationCanceledException) { /* không đọc được job: vẫn hiện trạng thái pipeline */ }
 
