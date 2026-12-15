@@ -315,6 +315,13 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .pgh>svg{width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2;color:var(--muted);transition:transform .15s;flex:none}
 .pg.closed .pgh>svg{transform:rotate(-90deg)} .pg.closed .pr{display:none}
 .icon.rf{color:var(--err)} .icon.rf:hover{background:var(--err-bg)}
+/* Hàng nút cuối dòng pipeline: Retry fail = nút chữ đỏ (việc chính), chạy mới = xanh, cancel = vàng, refresh / mở = xám */
+.pr .pa .rfb{order:-1;display:inline-flex;align-items:center;gap:3px;height:20px;padding:0 6px 0 4px;margin-right:2px;border-radius:5px;cursor:pointer;
+  border:1px solid color-mix(in srgb,var(--err) 45%,transparent);background:var(--err-bg);color:var(--err);font-size:10.5px;font-weight:600;line-height:1;font-family:inherit}
+.pr .pa .rfb svg{width:11px;height:11px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.pr .pa .rfb:hover{background:var(--err);color:#fff}
+.pr .pa .icon.np{color:var(--ok)} .pr .pa .icon.np svg{fill:currentColor;stroke:none} .pr .pa .icon.np:hover{background:var(--ok-bg);color:var(--ok)}
+.pr .pa .icon.stp{color:var(--warn)} .pr .pa .icon.stp:hover{background:var(--warn-bg);color:var(--warn)}
 #ciPop .pp-job .jr{width:22px;height:22px;flex:none;margin-left:2px;padding:0}
 #ciPop .pp-job .jr svg{width:13px;height:13px}
 .rrbar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;border-top:1px solid var(--line2);font-size:12px;color:var(--muted)}
@@ -322,7 +329,7 @@ textarea.in{height:54px;padding:6px 9px;resize:none}
 .rrchip{border:1px solid var(--line);background:none;color:var(--text);border-radius:999px;padding:2px 10px;font-size:12px;cursor:pointer}
 .rrchip:hover{background:var(--line2)} .rrchip.on{background:var(--info-bg);border-color:var(--info);color:var(--info)}
 .rrchip small{color:var(--faint);margin-left:4px} .rrchip.on small{color:var(--info)}
-.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 140px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto 56px 164px;align-items:center;gap:8px;padding:5px 10px;border-top:1px solid var(--line2);font-size:12.5px}
 .pr .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .pr .nm .ns{color:var(--faint)}
 .pr .tx{color:var(--muted);font-size:11.5px;margin-left:6px}
 .pr .vt{display:inline-flex;align-items:center;gap:3px;margin-left:6px;padding:0 6px;height:18px;border-radius:9px;font-size:11px;font-weight:600;background:var(--chip,rgba(127,127,127,.14));color:var(--muted);border:0;vertical-align:1px;white-space:nowrap}
@@ -1440,6 +1447,7 @@ function run(dryRun) {
 /* ---------- Panel Pipeline: mỗi lượt Tạo MR / merge / Chạy pipeline 1 nhóm, chạy nền, không khoá app */
 const CHEV = '<svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>';
 const RETRY = '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.7-4.3L3 9M3 4v5h5M4 13a8 8 0 0 0 14.7 4.3L21 15M21 20v-5h-5"/></svg>';
+const REFRESH = '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.6"/><path d="M20 3.5v5.1h-5.1"/></svg>'; // chỉ đọc lại, khác icon Retry (2 mũi tên)
 const PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
 const STOP = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
 const pipeLive = it => !it.final;
@@ -1512,17 +1520,17 @@ function renderPipes() {
     const open = S.pgOpen[r.id] ?? (ri === 0 || r.items.some(pipeLive));
     const t = new Date(r.at);
     return `<div class="pg${open ? '' : ' closed'}" data-r="${esc(r.id)}"><div class="pgh">${CHEV}<span class="tt" title="${esc(r.title)}">${esc(r.title)}</span>` +
-      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}${!S.readOnly && rrStages(r).length ? `<button class="btn sm" data-act="rrToggle" data-r="${esc(r.id)}" title="Re-run a step or retry failed jobs for this round" style="height:24px;padding:0 8px">Re-run ${(S.rr[r.id] || {}).open ? '▴' : '▾'}</button>` : ''}<button class="icon" data-act="refreshRound" data-r="${esc(r.id)}" title="Refresh round" style="width:24px;height:24px">${RETRY}</button></div>` +
+      `<span class="tm">${String(t.getHours()).padStart(2, '0')}:${String(t.getMinutes()).padStart(2, '0')}</span>${roundSum(r)}${!S.readOnly && rrStages(r).length ? `<button class="btn sm" data-act="rrToggle" data-r="${esc(r.id)}" title="Re-run a step or retry failed jobs for this round" style="height:24px;padding:0 8px">Re-run ${(S.rr[r.id] || {}).open ? '▴' : '▾'}</button>` : ''}<button class="icon" data-act="refreshRound" data-r="${esc(r.id)}" title="Refresh round" style="width:24px;height:24px">${REFRESH}</button></div>` +
       rrBar(r) +
       pipeSorted(r).map(it => {
         const key = r.id + ':' + it.id, i = it.path.lastIndexOf('/');
         const rsel = S.rr[r.id]?.stage;
-        const acts = S.readOnly ? ((it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh">${RETRY}</button>` : '') + (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '')) : (rsel && (it.jobs || []).some(j => j.s === rsel) ? `<button class="icon" data-act="rerun" data-r="${esc(r.id)}" data-id="${it.id}" title="Re-run ${esc(rsel)} for this repo">${SKIP_ICON}</button>` : '') +
-          (it.pid && !it.final ? `<button class="icon" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Cancel">${STOP}</button>` : '') +
-          (it.final && it.ref ? `<button class="icon" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="New pipeline on ${esc(it.ref)}">${PLAY}</button>` : '') +
-          (it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af)) ? `<button class="icon rf" data-act="retryFailed" data-r="${esc(r.id)}" data-id="${it.id}" title="Retry failed jobs">${RETRY}</button>` : '') +
-          (it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh">${RETRY}</button>` : '') +
-          (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Open">${EXT}</button>` : '');
+        const acts = S.readOnly ? ((it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh (đọc lại trạng thái, không chạy gì)">${REFRESH}</button>` : '') + (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Mở trên GitLab">${EXT}</button>` : '')) : (rsel && (it.jobs || []).some(j => j.s === rsel) ? `<button class="icon" data-act="rerun" data-r="${esc(r.id)}" data-id="${it.id}" title="Re-run ${esc(rsel)} for this repo">${SKIP_ICON}</button>` : '') +
+          (it.pid && !it.final ? `<button class="icon stp" data-act="cancel" data-r="${esc(r.id)}" data-id="${it.id}" title="Cancel pipeline">${STOP}</button>` : '') +
+          (it.final && it.ref ? `<button class="icon np" data-act="retry" data-r="${esc(r.id)}" data-id="${it.id}" title="Chạy pipeline mới trên ${esc(it.ref)}">${PLAY}</button>` : '') +
+          (it.pid && (it.status === 'failed' || (it.jobs || []).some(j => j.st === 'failed' && !j.af)) ? `<button class="rfb" data-act="retryFailed" data-r="${esc(r.id)}" data-id="${it.id}" title="Retry các job fail (cùng pipeline)">${RETRY}<span>Retry</span></button>` : '') +
+          (it.pid || it.mrUrl ? `<button class="icon" data-act="refresh" data-r="${esc(r.id)}" data-id="${it.id}" title="Refresh (đọc lại trạng thái, không chạy gì)">${REFRESH}</button>` : '') +
+          (it.url ? `<button class="icon" data-url="${esc(it.url)}" title="Mở trên GitLab">${EXT}</button>` : '');
         const chip = it.status === 'creating' ? `<span class="st st-mute pipe" style="gap:4px"><i class="spin"></i><span>creating…</span></span>` : pipeChip(it, key);
         return `<div class="pr${it.status === 'failed' ? ' bad' : ''}"><span class="nm" title="${esc(it.path)} · ${esc(it.text)}"><span class="ns">${esc(it.path.slice(0, i + 1))}</span>${esc(it.path.slice(i + 1))}` +
           `<span class="tx">${esc(it.text)}</span>${verTag(it)}</span>${chip}<span class="el" ${!it.final && !it.done && it.started ? `data-since="${esc(it.started)}"` : ''}>${pipeElapsed(it)}</span><span class="pa">${acts}</span></div>`;

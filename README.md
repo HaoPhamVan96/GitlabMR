@@ -49,7 +49,7 @@ Chạy trên **Windows** và **macOS** (.NET 8 + [Photino](https://www.tryphotin
 - Token được lưu an toàn: Windows dùng DPAPI, macOS dùng Keychain.
 - **Chạy nền ở khay hệ thống** (Windows): bấm ✕ thì cửa sổ ẩn xuống khay, app vẫn chạy Auto / Zalo / theo dõi pipeline. Bấm icon ở khay: mini popup trạng thái Auto, việc đang chờ, sự kiện gần đây (bấm để mở link), Mở / Quét ngay / Tạm dừng Auto / Thoát hẳn. Mở app lần nữa thì hiện lại cửa sổ đang ẩn.
 - **1 máy chỉ chạy 1 app**: mở GitLab MR lần nữa thì cửa sổ đang chạy được đưa lên trước (tránh 2 app cùng chạy Auto: submit / merge / báo Zalo trùng).
-- **Tự cập nhật** (Windows, bản cài bằng `GitLabMR-win-Setup.exe`): app tự kiểm tra GitHub Releases lúc mở và mỗi 6 giờ,
+- **Tự cập nhật** (Windows, bản cài bằng `GitLabMR-win-Setup.exe`): app tự kiểm tra GitHub Releases lúc mở và mỗi 1 giờ,
   tải ngầm bản mới. Khi tải xong, header hiện nút **↻ vX.Y.Z**: bấm vào thì app khởi động lại vào bản mới; không bấm thì bản mới được cài khi đóng app
   (nếu còn cửa sổ GitLab MR khác đang mở thì đợi lần đóng sau, không đóng ngang cửa sổ đang chạy).
   macOS / exe chạy trực tiếp: chỉ báo có bản mới, bấm để mở trang tải. Bấm logo để kiểm tra ngay.

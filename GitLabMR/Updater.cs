@@ -14,7 +14,7 @@ namespace GitLabMR;
 public sealed class Updater
 {
     public const string RepoUrl = "https://github.com/HaoPhamVan96/GitlabMR";
-    private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(1);
 
     private readonly Action<object> _send;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -80,7 +80,7 @@ public sealed class Updater
     private void Emit(object s) { _last = s; _send(s); }
     public void Resend() => _send(_last);
 
-    /// <summary>Kiểm tra lần đầu sau vài giây rồi định kỳ mỗi 6 giờ.</summary>
+    /// <summary>Kiểm tra lần đầu sau vài giây rồi định kỳ mỗi 1 giờ.</summary>
     public void Start(CancellationToken stop) => _ = Task.Run(async () =>
     {
         try
