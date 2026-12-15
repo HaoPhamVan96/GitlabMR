@@ -64,10 +64,18 @@ public sealed partial class AppHost
     /// GitLab có lúc kẹt pipeline ở "canceling" dù không còn job nào chạy: coi như "canceled" để hết đếm giờ / quay.
     /// Job cũng có thể kẹt "canceling" (runner không xác nhận huỷ, vd coverity) – tính là đã dừng; chỉ job còn running / pending thật mới giữ.
     /// </summary>
-    private static string EffectiveStatus(string status, List<JsonObject>? jobs) =>
-        status == "canceling" && jobs is { Count: > 0 }
-        && jobs.All(j => (string?)j["st"] is not ("running" or "pending" or "preparing" or "waiting_for_resource" or "waiting_for_callback"))
-            ? "canceled" : status;
+    private static string EffectiveStatus(string status, List<JsonObject>? jobs)
+    {
+        if (jobs is not { Count: > 0 }) return status;
+        if (status == "canceling"
+            && jobs.All(j => (string?)j["st"] is not ("running" or "pending" or "preparing" or "waiting_for_resource" or "waiting_for_callback")))
+            return "canceled";
+        // GitLab báo "running" nhưng không job nào chạy, chỉ còn job pending (hết runner, vd staging): hiện "chờ runner" cho khỏi tưởng đang chạy
+        if (status == "running" && !jobs.Any(j => (string?)j["st"] is "running" or "preparing")
+            && jobs.Any(j => (string?)j["st"] is "pending" or "waiting_for_resource"))
+            return "waiting_for_resource";
+        return status;
+    }
 
     private static readonly HashSet<string> UiPipeDone = new() { "success", "failed", "canceled", "skipped" };
     /// <summary>Merge xong quá chừng này chưa thấy pipeline trên branch đích thì thôi chờ.</summary>
@@ -891,7 +899,7 @@ public sealed partial class AppHost
         catch (Exception ex) when (ex is not OperationCanceledException) { /* không đọc được job: vẫn hiện trạng thái pipeline */ }
 
         var effSt = EffectiveStatus(pl.Status, jobs);
-        if (effSt != pl.Status) final = true;
+        if (effSt == "canceled" && pl.Status != "canceled") final = true;   // kẹt canceling: coi như xong; "chờ runner" thì vẫn theo dõi
         if (it.Pid != pl.Id) { it.VerState = null; it.VerNow = null; it.VerSince = null; }   // pipeline khác (chạy lại): kiểm tra version lại từ đầu
         it.Num = pl.Num;
         it.Pid = pl.Id; it.Status = effSt; it.Url = pl.WebUrl; it.Text = text; it.Final = final;
